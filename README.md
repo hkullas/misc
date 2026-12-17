@@ -6,4 +6,4 @@ A collection of small tools, scripts, and experimental projects written in vario
 
 ## Use of AI
 
-GitHub Copilot is mainly used for research, documentation and other similar editorial tasks.
+_GitHub Copilot_ is mainly used for research, documentation and other similar editorial tasks.
