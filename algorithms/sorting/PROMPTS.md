@@ -2,13 +2,9 @@
 
 These are the initial guidelines from AI on how to create these algorithms.
 
-In some cases follow-up questions were asked which are not listed here.
+In some cases follow-up questions were asked which are not listed here, though some other information (e.g. some formulas) can be listed here even though they were not part of the initial guideline.
 
 ## Simple
-
-### Extract
-
-> Same as `Selection` (see below), but this one is **out-of-place**.
 
 ### Bubble
 
