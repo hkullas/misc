@@ -1,6 +1,8 @@
 # Prompts
 
-These are the initial guidelines from AI on how to create these algorithms. In some cases follow-up questions were asked which are not listed here.
+These are the initial guidelines from AI on how to create these algorithms.
+
+In some cases follow-up questions were asked which are not listed here.
 
 ## Simple
 
