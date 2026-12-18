@@ -89,7 +89,7 @@ class Sorter:
         Time: O(n log n) / O(n^2) | Space: O(log n) / O(n) | In-place | Unstable | [Recursive]
         """
 
-        # NOTE: Find a pivot point, move it to the last index, move every smaller number to the left of it and split the list, and then repeat.
+        # NOTE: Find a pivot point, move it to the last index, move every smaller number to the left hand side and split the list, and then repeat.
         def partition(start_pos: int, end_pos: int) -> None:
             if start_pos >= end_pos:
                 return
@@ -153,6 +153,7 @@ class Sorter:
                 unsorted_list[current_parent], unsorted_list[largest_in_node] = (unsorted_list[largest_in_node], unsorted_list[current_parent])
                 current_parent = largest_in_node
 
+        # NOTE: Setup for heap sort.
         list_len = len(unsorted_list)
         last_parent = (list_len - 2) // 2
         for current_parent in range(last_parent, -1, -1):

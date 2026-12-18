@@ -86,7 +86,7 @@ In some cases follow-up questions were asked which are not listed here, though s
 
 ### Tim
 
-> _Steps 1, 2 and 4: Natural ascending and descending runs are identifier first. Descending runs are reversed, and short runs are extended using insertion sort. Not every run requires insertion sort._
+> _Steps 1, 2 and 4: Natural ascending and descending runs are identified first. Descending runs are reversed, and short runs are extended using insertion sort. Not every run requires insertion sort._
 
 1. **Split the list into small runs.** Divide the list into short chunks, usually around 32 to 64 items each.
 2. **Sort each run with insertion sort.** Insertion sort is quick on small pieces, so sort every chunk with it.
