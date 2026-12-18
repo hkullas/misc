@@ -44,8 +44,9 @@ class Sorter:
     def _bubble_sort(unsorted_list: list[int], reverse: bool = False) -> list[int]:
         """
         For educational purposes only.
-        Time: O(n^2) | Space: O(1) | In-place | Stable
+        Time: O(n^2) | Space: O(1) | In-place | Stable | Iterative
         """
+
         list_len = len(unsorted_list)
         for start_pos in range(list_len - 1):
             swapped = False
@@ -63,8 +64,9 @@ class Sorter:
     def _selection_sort(unsorted_list: list[int], reverse: bool = False) -> list[int]:
         """
         Used when swaps are costly, like on flash memory.
-        Time: O(n^2) | Space: O(1) | In-place | Unstable
+        Time: O(n^2) | Space: O(1) | In-place | Unstable | Iterative
         """
+
         list_len = len(unsorted_list)
         for current_pos in range(list_len - 1):
             smallest_pos = current_pos
@@ -82,8 +84,9 @@ class Sorter:
     def _insertion_sort(unsorted_list: list[int], reverse: bool = False) -> list[int]:
         """
         Used for small or nearly sorted lists.
-        Time: O(n^2) | Space: O(1) | In-place | Stable
+        Time: O(n^2) | Space: O(1) | In-place | Stable | Iterative
         """
+
         list_len = len(unsorted_list)
         for i in range(1, list_len):
             current_pos = i
@@ -100,8 +103,9 @@ class Sorter:
     def _cocktail_shaker_sort() -> None:
         """
         Used rarely, mostly for teaching or nearly sorted data.
-        Time: O(n^2) | Space: O(1) | In-place | Stable
+        Time: O(n^2) | Space: O(1) | In-place | Stable | Iterative
         """
+
         # TODO
 
 
@@ -109,8 +113,9 @@ class Sorter:
     def _comb_sort() -> None:
         """
         Used occasionally where a simple, low-memory sort is needed.
-        Time: O(n log n) | Space: O(1) | In-place | Unstable
+        Time: O(n log n) / O(n^2) | Space: O(1) | In-place | Unstable | Iterative
         """
+
         # TODO
 
 
