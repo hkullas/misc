@@ -1,5 +1,7 @@
 # Prompts
 
+> _If there are any mistakes in the initial guidelines, I have added some clarifications in blockquotes; AI vs AI review, basically._
+
 These are the initial guidelines from AI on how to create these algorithms.
 
 In some cases follow-up questions were asked which are not listed here, though some other information (e.g. some formulas) can be listed here even though they were not part of the initial guideline.
@@ -50,6 +52,8 @@ In some cases follow-up questions were asked which are not listed here, though s
 
 ### Quick
 
+> _Step 2: Items equal to the pivot must also be partitioned or handled separately._
+
 1. **Pick a pivot.** Choose one item in the list to act as the pivot. A common choice is the last item.
 2. **Split around the pivot.** Move every smaller item to its left and every bigger item to its right.
 3. **Place the pivot.** The pivot is now in its final sorted spot, so leave it alone.
@@ -57,6 +61,8 @@ In some cases follow-up questions were asked which are not listed here, though s
 5. **Stop when pieces are tiny.** A piece with zero or one item is already sorted, so the whole list is in order once every piece is done.
 
 ### Heap
+
+> _Step 1 and 4: Each parent must be greater than or equal to its children, not strictly greater._
 
 1. **Build a max heap.** Arrange the list as a binary tree where every parent is bigger than its children. Start from the last parent and work backward, sinking each one down to its correct place.
 2. **Move the top to the end.** The biggest value sits at the root. Swap it with the last item in the unsorted part.
@@ -79,6 +85,8 @@ In some cases follow-up questions were asked which are not listed here, though s
 5. **Finish the whole list.** Keep going until every piece is sorted, so the result has quick sort's speed and heap sort's safety.
 
 ### Tim
+
+> _Steps 1, 2 and 4: Natural ascending and descending runs are identifier first. Descending runs are reversed, and short runs are extended using insertion sort. Not every run requires insertion sort._
 
 1. **Split the list into small runs.** Divide the list into short chunks, usually around 32 to 64 items each.
 2. **Sort each run with insertion sort.** Insertion sort is quick on small pieces, so sort every chunk with it.
