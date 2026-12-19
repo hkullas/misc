@@ -6,6 +6,9 @@ Out-of-place: uses additional memory to perform sorting.
 
 Stable: equal values retain their relative order.
 Unstable: equal values may change their relative order.
+
+Definitions separated by a forward slash are <AVERAGE / WORST>,
+whereas definition declared in square brackets means specifically this implementation of it.
 """
 
 import random
@@ -166,12 +169,8 @@ class Sorter:
 
     @staticmethod
     def _shell_sort() -> None:
-        """
-        Medium arrays, low-memory or embedded code
-        Time: O(n^2) | Space: O(1) | In-place | Unstable
-        """
-
         # TODO
+        pass
 
 
 def run_all() -> None:
@@ -193,12 +192,15 @@ def run_all() -> None:
         # "Shell": [DnCAlgorithm.SHELL, 0]
     }
 
-    # NOTE: Completely randomized list.
-    base_list = list(range(random.randint(0, list_size) + list_size))
-    random.shuffle(base_list)
+    full_random = True
 
-    # NOTE: More of a "real life" randomization.
-    # base_list = list(range(200, 400)) + list(range(800, 600, -1)) + list(range(200)) + list(range(599, 399, -1)) + list(range(800, 1000))
+    if full_random:
+        # NOTE: Completely randomized list.
+        base_list = list(range(random.randint(0, list_size) + list_size))
+        random.shuffle(base_list)
+    else:
+        # NOTE: More of a "real life" randomization.
+        base_list = list(range(200, 400)) + list(range(800, 600, -1)) + list(range(200)) + list(range(599, 399, -1)) + list(range(800, 1000))
 
     longest_name_len = 0
 
@@ -229,6 +231,8 @@ def run_all() -> None:
 
     # =====
     # Show the output to the user.
+
+    print(f"\nAverage time for {iterations} iterations of {list_size} elements:")
 
     for k, v in algorithms.items():
         algorithm = k
@@ -289,6 +293,8 @@ def run(algorithm: DnCAlgorithm, once: bool = False) -> None:
     check_value = True
 
     for unsorted_list in lists:
+        copy_list = unsorted_list.copy()
+
         # NOTE: Not reversed
         py_sorted_list = sorted(unsorted_list, reverse=False)
         sorted_list = Sorter.sort(unsorted_list, False, algorithm)
@@ -299,8 +305,8 @@ def run(algorithm: DnCAlgorithm, once: bool = False) -> None:
             break
 
         # NOTE: Reversed
-        py_sorted_list = sorted(unsorted_list, reverse=True)
-        sorted_list = Sorter.sort(unsorted_list, True, algorithm)
+        py_sorted_list = sorted(copy_list, reverse=True)
+        sorted_list = Sorter.sort(copy_list, True, algorithm)
         if check_value and sorted_list != py_sorted_list:
             print("NOK!")
             print(py_sorted_list, "<- CORRECT")

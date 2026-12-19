@@ -100,6 +100,13 @@ In some cases follow-up questions were asked which are not listed here, though s
 
 # Specials
 
+### Patience
+
+1. **Start with no piles.** Take items from the list one at a time.
+2. **Place each item on a pile.** Choose the leftmost pile whose top is greater than or equal to it. If none exists, start a new pile on the right.
+3. **Take the smallest pile top.** Move it to the output.
+4. **Repeat until all piles are empty.** Each item you take is the next one in sorted order.
+
 ### Counting
 
 > Will be added later...
@@ -109,9 +116,5 @@ In some cases follow-up questions were asked which are not listed here, though s
 > Will be added later...
 
 ### Bucket
-
-> Will be added later...
-
-### Patience
 
 > Will be added later...

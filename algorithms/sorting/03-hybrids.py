@@ -6,6 +6,9 @@ Out-of-place: uses additional memory to perform sorting.
 
 Stable: equal values retain their relative order.
 Unstable: equal values may change their relative order.
+
+Definitions separated by a forward slash are <AVERAGE / WORST>,
+whereas definition declared in square brackets means specifically this implementation of it.
 """
 
 import math
@@ -270,12 +273,8 @@ class Sorter:
 
     @staticmethod
     def _drift_sort() -> None:
-        """
-        Use for stable sorting that adapts well to partially ordered data and repeated values.
-        Time: O(n log n) | Space: O(n) | Out-of-place | Stable
-        """
-
         # TODO
+        pass
 
 
 def run_all() -> None:
@@ -296,12 +295,15 @@ def run_all() -> None:
         # "Drift": [HybridAlgorithm.DRIFT, 0],
     }
 
-    # NOTE: Completely randomized list.
-    base_list = list(range(random.randint(0, list_size) + list_size))
-    random.shuffle(base_list)
+    full_random = True
 
-    # NOTE: More of a "real life" randomization.
-    # base_list = list(range(200, 400)) + list(range(800, 600, -1)) + list(range(200)) + list(range(599, 399, -1)) + list(range(800, 1000))
+    if full_random:
+        # NOTE: Completely randomized list.
+        base_list = list(range(random.randint(0, list_size) + list_size))
+        random.shuffle(base_list)
+    else:
+        # NOTE: More of a "real life" randomization.
+        base_list = list(range(200, 400)) + list(range(800, 600, -1)) + list(range(200)) + list(range(599, 399, -1)) + list(range(800, 1000))
 
     longest_name_len = 0
 
@@ -332,6 +334,8 @@ def run_all() -> None:
 
     # =====
     # Show the output to the user.
+
+    print(f"\nAverage time for {iterations} iterations of {list_size} elements:")
 
     for k, v in algorithms.items():
         algorithm = k
@@ -392,6 +396,8 @@ def run(algorithm: HybridAlgorithm, once: bool = False) -> None:
     check_value = True
 
     for unsorted_list in lists:
+        copy_list = unsorted_list.copy()
+
         # NOTE: Not reversed
         py_sorted_list = sorted(unsorted_list, reverse=False)
         sorted_list = Sorter.sort(unsorted_list, False, algorithm)
@@ -402,8 +408,8 @@ def run(algorithm: HybridAlgorithm, once: bool = False) -> None:
             break
 
         # NOTE: Reversed
-        py_sorted_list = sorted(unsorted_list, reverse=True)
-        sorted_list = Sorter.sort(unsorted_list, True, algorithm)
+        py_sorted_list = sorted(copy_list, reverse=True)
+        sorted_list = Sorter.sort(copy_list, True, algorithm)
         if check_value and sorted_list != py_sorted_list:
             print("NOK! reverse:", True)
             print(py_sorted_list, "<- CORRECT")
