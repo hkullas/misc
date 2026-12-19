@@ -1,8 +1,5 @@
 """
 Simple searching algorithms: Linear and Sentinel Linear
-
-Definitions separated by a forward slash are <AVERAGE / WORST>,
-whereas definition declared in square brackets means specifically this implementation of it.
 """
 
 import random
@@ -90,13 +87,13 @@ def run() -> None:
             target_pos = num_list.index(value)
             start = time.perf_counter()
             result = Searcher.search(num_list, value=value, algorithm=algorithm)
+            end = time.perf_counter()
+            elapsed_ms += (end - start)
             if target_pos != result:
                 print("NOK!")
                 print(value, "!=", result)
                 oopsie = True
                 break
-            end = time.perf_counter()
-            elapsed_ms += (end - start)
         if oopsie:
             break
         for _ in range(iterations // 2):
@@ -104,13 +101,13 @@ def run() -> None:
             target_pos = -1
             start = time.perf_counter()
             result = Searcher.search(num_list, value=value, algorithm=algorithm)
+            end = time.perf_counter()
+            elapsed_ms += (end - start)
             if target_pos != result:
                 print("NOK!")
                 print(value, "!=", result)
                 oopsie = True
                 break
-            end = time.perf_counter()
-            elapsed_ms += (end - start)
         if oopsie:
             break
         algorithms[k][1] = elapsed_ms * 1_000_000
