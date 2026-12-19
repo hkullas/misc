@@ -42,6 +42,8 @@ In some cases follow-up questions were asked which are not listed here, though s
 
 ### Jump
 
+> _Step 4: Scan forward from the position after the previous checked item. Return the first match, if any._
+
 1. **Pick a jump size.** Use about the square root of the list length.
 2. **Jump ahead in steps.** Check items at every jump-size position, moving forward.
 3. **Stop at the first bigger value.** When a checked item is bigger than the target, the target can only be in the block before it.
