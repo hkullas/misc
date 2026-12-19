@@ -216,14 +216,14 @@ def run_all() -> None:
             py_sorted_list = sorted(unsorted_list, reverse=False)
             start = time.perf_counter_ns()
             sorted_list = Sorter.sort(unsorted_list, reverse=False, algorithm=algorithm)
+            end = time.perf_counter_ns()
+            elapsed_ns += (end - start)
             if sorted_list != py_sorted_list:
                 print("NOK! reverse:", False)
                 print(py_sorted_list, "<- CORRECT")
                 print(sorted_list, "<- WRONG")
                 oopsie = True
                 break
-            end = time.perf_counter_ns()
-            elapsed_ns += (end - start)
         if oopsie:
             break
         algorithms[k][1] = elapsed_ns // 1_000

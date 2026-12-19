@@ -16,7 +16,11 @@ In some cases follow-up questions were asked which are not listed here, though s
 
 ### Sentinel Linear
 
-> Will be added later...
+1. **Save the last item.** Keep it so you can restore it later.
+2. **Place the target at the end.** This guarantees the search will find a match.
+3. **Search from the start.** Move forward until an item matches the target.
+4. **Restore the last item.** Put the saved value back.
+5. **Report the result.** Check whether the match was from the original list or just the sentinel.
 
 ## Divide and Conquer
 
