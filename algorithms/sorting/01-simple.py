@@ -135,12 +135,16 @@ def run_all() -> None:
         "Bubble": [SimpleAlgorithm.BUBBLE, 0],
         "Selection": [SimpleAlgorithm.SELECTION, 0],
         "Insertion": [SimpleAlgorithm.INSERTION, 0],
-        "CocktailShaker": [SimpleAlgorithm.COCKTAIL_SHAKER, 0],
-        "Comb": [SimpleAlgorithm.COMB, 0]
+        # "CocktailShaker": [SimpleAlgorithm.COCKTAIL_SHAKER, 0],
+        # "Comb": [SimpleAlgorithm.COMB, 0]
     }
 
+    # NOTE: Completely randomized list.
     base_list = list(range(random.randint(0, list_size) + list_size))
     random.shuffle(base_list)
+
+    # NOTE: More of a "real life" randomization.
+    # base_list = list(range(200, 400)) + list(range(800, 600, -1)) + list(range(200)) + list(range(599, 399, -1)) + list(range(800, 1000))
 
     longest_name_len = 0
 
@@ -150,13 +154,23 @@ def run_all() -> None:
     for k, v in algorithms.items():
         algorithm = v[0]
         elapsed_ms = 0
+        oopsie = False
         for _ in range(iterations):
             unsorted_list = base_list.copy()
+            py_sorted_list = sorted(unsorted_list, reverse=False)
             start = time.perf_counter()
-            _ = Sorter.sort(unsorted_list, reverse=False, algorithm=algorithm)
+            sorted_list = Sorter.sort(unsorted_list, reverse=False, algorithm=algorithm)
+            if sorted_list != py_sorted_list:
+                print("NOK! reverse:", False)
+                print(py_sorted_list, "<- CORRECT")
+                print(sorted_list, "<- WRONG")
+                oopsie = True
+                break
             end = time.perf_counter()
-            elapsed_ms += (end - start) * 1_000
-        algorithms[k][1] = elapsed_ms
+            elapsed_ms += (end - start)
+        if oopsie:
+            break
+        algorithms[k][1] = elapsed_ms * 1_000_000
         longest_name_len = max(len(k), longest_name_len)
 
     # =====
@@ -164,11 +178,9 @@ def run_all() -> None:
 
     for k, v in algorithms.items():
         algorithm = k
-        elapsed_ms = v[1]
-        if elapsed_ms == 0:
-            continue
-        average_ms = elapsed_ms // iterations
-        print(f"{algorithm.ljust(longest_name_len + 1, " ")}: {average_ms}ms")
+        elapsed_us = v[1]
+        average_us = elapsed_us // iterations
+        print(f"{algorithm.ljust(longest_name_len + 1, " ")}: {average_us}us ({average_us // 1_000}ms)")
 
 
 def run(algorithm: SimpleAlgorithm) -> None:

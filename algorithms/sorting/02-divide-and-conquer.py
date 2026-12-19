@@ -41,7 +41,7 @@ class Sorter:
     def _merge_sort(unsorted_list: list[int], reverse: bool = False) -> list[int]:
         """
         Linked lists, external sorting, stability needed.
-        Time: O(n log n) | Space: O(n) | Out-of-place | Stable | [Recursive]
+        Time: O(n log n) | Space: O(n) | Out-of-place | Stable | Recursive
         """
 
         # NOTE: Keep splitting the list in half until only one item remains in that list.
@@ -86,14 +86,14 @@ class Sorter:
     def _quick_sort(unsorted_list: list[int], reverse: bool = False) -> list[int]:
         """
         General in-memory sorting, usually fastest in practice.
-        Time: O(n log n) / O(n^2) | Space: O(log n) / O(n) | In-place | Unstable | [Recursive]
+        Time: O(n log n) / O(n^2) | Space: O(log n) / O(n) | In-place | Unstable | Recursive
         """
 
         # NOTE: Find a pivot point, move it to the last index, move every smaller number to the left hand side and split the list, and then repeat.
         def partition(start_pos: int, end_pos: int) -> None:
             if start_pos >= end_pos:
                 return
-            pivot_pos = end_pos
+            pivot_pos = end_pos # TODO: Could use median-of-three between the first, middle and last value instead.
             pivot_num = unsorted_list[pivot_pos]
             separator = start_pos
             for current_pos in range(start_pos, end_pos):
@@ -117,7 +117,7 @@ class Sorter:
     def _heap_sort(unsorted_list: list[int], reverse: bool = False) -> list[int]:
         """
         Guaranteed n log n with low memory.
-        Time: O(n log n) | Space: O(1) [O(log n)] | In-place | Unstable | [Recursive]
+        Time: O(n log n) | Space: O(1) [O(log n)] | In-place | Unstable | Recursive
         """
 
         # NOTE: Build a max heap (binary tree) in reverse order, so that every parent is bigger than its children.
@@ -190,11 +190,15 @@ def run_all() -> None:
         "Merge": [DnCAlgorithm.MERGE, 0],
         "Quick": [DnCAlgorithm.QUICK, 0],
         "Heap": [DnCAlgorithm.HEAP, 0],
-        "Shell": [DnCAlgorithm.SHELL, 0]
+        # "Shell": [DnCAlgorithm.SHELL, 0]
     }
 
+    # NOTE: Completely randomized list.
     base_list = list(range(random.randint(0, list_size) + list_size))
     random.shuffle(base_list)
+
+    # NOTE: More of a "real life" randomization.
+    # base_list = list(range(200, 400)) + list(range(800, 600, -1)) + list(range(200)) + list(range(599, 399, -1)) + list(range(800, 1000))
 
     longest_name_len = 0
 
@@ -203,14 +207,24 @@ def run_all() -> None:
 
     for k, v in algorithms.items():
         algorithm = v[0]
-        elapsed_ms = 0
+        elapsed_ns = 0
+        oopsie = False
         for _ in range(iterations):
             unsorted_list = base_list.copy()
+            py_sorted_list = sorted(unsorted_list, reverse=False)
             start = time.perf_counter_ns()
-            _ = Sorter.sort(unsorted_list, reverse=False, algorithm=algorithm)
+            sorted_list = Sorter.sort(unsorted_list, reverse=False, algorithm=algorithm)
+            if sorted_list != py_sorted_list:
+                print("NOK! reverse:", False)
+                print(py_sorted_list, "<- CORRECT")
+                print(sorted_list, "<- WRONG")
+                oopsie = True
+                break
             end = time.perf_counter_ns()
-            elapsed_ms += (end - start)
-        algorithms[k][1] = elapsed_ms // 1_000
+            elapsed_ns += (end - start)
+        if oopsie:
+            break
+        algorithms[k][1] = elapsed_ns // 1_000
         longest_name_len = max(len(k), longest_name_len)
 
     # =====
@@ -218,11 +232,9 @@ def run_all() -> None:
 
     for k, v in algorithms.items():
         algorithm = k
-        elapsed_ms = v[1]
-        if elapsed_ms == 0:
-            continue
-        average_ms = elapsed_ms // iterations
-        print(f"{algorithm.ljust(longest_name_len + 1, " ")}: {average_ms}us")
+        elapsed_us = v[1]
+        average_us = elapsed_us // iterations
+        print(f"{algorithm.ljust(longest_name_len + 1, " ")}: {average_us}us")
 
 
 def run(algorithm: DnCAlgorithm, once: bool = False) -> None:
