@@ -31,9 +31,11 @@ cumulative allocation (MiB) *** : less than 150MiB
 peak memory (MiB) ***           : less than 150KiB
 ```
 
-\* 100 elements @ 100k iterations, 1k elements @ 10k iterations, 10k elements @ 1k iterations, 100k elements @ 500 iterations, and 1mil elements @ 100 iterations
-\*\* malloc and realloc
-\*\*\* 10k elements @ 1k iterations
+> \* 100 elements @ 100k iterations, 1k elements @ 10k iterations, 10k elements @ 1k iterations, 100k elements @ 500 iterations, and 1mil elements @ 100 iterations
+
+> \*\* malloc and realloc
+
+> \*\*\* 10k elements @ 1k iterations
 
 ## Purpose
 
