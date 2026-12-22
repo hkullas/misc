@@ -43,23 +43,7 @@ The primary purpose of this project is to explore algorithm design, adaptive sor
 
 ## Tests
 
-Current tests can be found here: [test.py](test.py). (_Yes, as a `*.dll` library...)
-
-Latest run:
-
-```
-===== COLLECTIVE BENCHMARK SUMMARY =====
-Elements   Iterations     sorted (us)   Accordion (us)   Difference
-100        100000         2.84          2.76             -2.79%
-1000       10000          35.99         40.69            +13.08%
-10000      1000           491.49        446.28           -9.20%
-100000     500            6471.93       4783.69          -26.09%
-1000000    100            102725.94     53250.31         -48.16%
-----------------------------------------------------------------------
-Overall    111600         131.21        79.26            -39.59%
-Total sorting time: sorted = 14.644s | Accordion = 8.846s
-Overall averages are weighted by iteration count. Negative difference means Accordion is faster.
-```
+Current tests can be found here: [test.py](test.py). (_Yes, as a `*.dll` library..._)
 
 ### Improvement Ideas
 
