@@ -17,14 +17,14 @@ py .\test.py
 
     ===== COLLECTIVE BENCHMARK SUMMARY =====
       Elements   Iterations     sorted (us)   Accordion (us)   Difference
-           100       100000            2.82             2.73       -3.26%
-          1000        10000           36.45            75.41     +106.91%
-         10000         1000          494.00           809.61      +63.89%
-        100000          500         6589.66          9187.50      +39.42%
-       1000000          100       104016.94         99953.82       -3.91%
+           100       100000            2.84             2.76       -2.79%
+          1000        10000           35.99            40.69      +13.08%
+         10000         1000          491.49           446.28       -9.20%
+        100000          500         6471.93          4783.69      -26.09%
+       1000000          100       102725.94         53250.31      -48.16%
     ----------------------------------------------------------------------
-       Overall       111600          132.95           147.18      +10.71%
-    Total sorting time: sorted = 14.837s | Accordion = 16.425s
+       Overall       111600          131.21            79.26      -39.59%
+    Total sorting time: sorted = 14.644s | Accordion = 8.846s
     Overall averages are weighted by iteration count. Negative difference means Accordion is faster.
 */
 
@@ -41,12 +41,13 @@ py .\test.py
 
 /* ===== MACROS ================================================== */
 
-#define SAMPLE_SIZE 128U
-#define MIN_LEN 16U
-#define GALLOP_THRESHOLD 5U
 #define MAX_FOLDS 6U
+#define MAX_HEAP_SIZE 256U
+#define SAMPLE_SIZE 128U
+#define GALLOP_THRESHOLD 5U
+#define MIN_LEN 16U
 #define ORDER_PERCENT 40U
-#define MAX_HEAP_SIZE 512U
+#define STARTING_CAPACITY 32U
 
 #define LITE_MAX_LIST_SIZE 256U
 #define LITE_MAX_FOLDS 6U
@@ -73,6 +74,7 @@ typedef struct fold_list {
 typedef struct heap_node {
     size_t fold; // Fold id
     size_t index; // Element in that fold
+    int value; // Cached value
 } heap_node_t;
 
 // Same as fold_t, but for Lite version with fixed size.
@@ -106,8 +108,8 @@ static size_t gallop(const int *values, size_t start, size_t size, int target, b
 static int merge_regular(fold_t *left, fold_t *right, fold_t *result, bool reverse);
 static int k_way_merge(fold_t *folds, size_t count, fold_t *result, bool reverse);
 static int heap_merge(fold_t *folds, size_t count, fold_t *result, bool reverse);
-static void heap_down(heap_node_t *heap, size_t count, size_t i, const fold_t *folds, bool reverse);
-static bool heap_before(heap_node_t a, heap_node_t b, const fold_t *folds, bool reverse);
+static void heap_down(heap_node_t *heap, size_t count, size_t i, bool reverse);
+static bool heap_before(heap_node_t a, heap_node_t b, bool reverse);
 
 static bool detect_order(const int *array);
 static void normalize(fold_t *fold, bool reverse);
@@ -187,11 +189,11 @@ static int standard_accordion_sort(int *array, size_t length, bool reverse) {
     }
 
 cleanup:
-    for (size_t i = 0; i < MAX_FOLDS; ++i) {
+    for (size_t i = 0; i < MAX_FOLDS; i++) {
         fold_free(&accordion[i]);
     }
 
-    for (size_t i = 0; i < compressed.length; ++i) {
+    for (size_t i = 0; i < compressed.length; i++) {
         fold_free(&compressed.values[i]);
     }
 
@@ -298,11 +300,11 @@ static int lite_accordion_sort(int *array, size_t length, bool reverse) {
 
 // Each element from the array is pulled into the fold in the accordion based on "first fit" principle.
 static int bellows_pull_singles(const int *array, size_t length, fold_t *accordion, size_t *count, fold_list_t *compressed, bool reverse, merge_func_t merge_function) {
-    for (size_t i = 0; i < length; ++i) {
+    for (size_t i = 0; i < length; i++) {
         int value = array[i];
         bool appended = false;
 
-        for (size_t j = 0; j < *count; ++j) {
+        for (size_t j = 0; j < *count; j++) {
             fold_t *f = &accordion[j];
             int first = f->values[0];
             int last = f->last;
@@ -338,21 +340,28 @@ static int bellows_pull_runs(const int *array, size_t length, fold_t *accordion,
         int first = array[start];
 
         while (end < length && array[end] == first) {
-            ++end;
+            end++;
         }
 
         if (end < length) {
             bool ascending = array[end++] > first;
 
-            while (end < length && (ascending ? (array[end] >= array[end - 1]) : (array[end] <= array[end - 1]))) {
-                ++end;
+            if (ascending) {
+                while (end < length && array[end] >= array[end - 1]) {
+                    end++;
+                }
+            }
+            else {
+                while (end < length && array[end] <= array[end - 1]) {
+                    end++;
+                }
             }
         }
 
         int last = array[end - 1];
         bool appended = false;
 
-        for (size_t i = 0; i < *count; ++i) {
+        for (size_t i = 0; i < *count; i++) {
             fold_t *f = &accordion[i];
 
             if ((f->values[0] <= f->last && f->last <= first && first <= last) || (f->values[0] >= f->last && f->last >= first && first >= last)) {
@@ -393,7 +402,7 @@ static int fold_append(fold_t *fold, const int *values, size_t count) {
     size_t needed = fold->length + count;
 
     if (needed > fold->capacity) {
-        size_t capacity = fold->capacity ? fold->capacity : 1;
+        size_t capacity = fold->capacity ? fold->capacity : STARTING_CAPACITY;
 
         while (capacity < needed) {
             if (capacity > SIZE_MAX / sizeof(int) / 2) {
@@ -504,6 +513,16 @@ static int fold_into_collection(fold_list_t *list, fold_t *fold) {
 
 // Merges two monotonic folds into a single monotonic fold.
 static int merge(fold_t *left, fold_t *right, fold_t *result, bool reverse, bool galloping) {
+    size_t capacity = left->length + right->length;
+
+    result->values = malloc(capacity * sizeof(int));
+
+    if (!result->values) {
+        return -1;
+    }
+
+    result->capacity = capacity;
+
     normalize(left, reverse);
     normalize(right, reverse);
 
@@ -667,15 +686,29 @@ static int k_way_merge(fold_t *folds, size_t count, fold_t *result, bool reverse
 
 // Actual merge implementation of k-way merge.
 static int heap_merge(fold_t *folds, size_t count, fold_t *result, bool reverse) {
+    size_t capacity = 0;
+
+    for (size_t i = 0; i < count; i++) {
+        capacity += folds[i].length;
+    }
+
+    result->values = malloc(capacity * sizeof(int));
+
+    if (!result->values) {
+        return -1;
+    }
+
+    result->capacity = capacity;
+
     heap_node_t heap[MAX_HEAP_SIZE];
 
-    for (size_t i = 0; i < count; ++i) {
+    for (size_t i = 0; i < count; i++) {
         normalize(&folds[i], reverse);
-        heap[i] = (heap_node_t){i, 0};
+        heap[i] = (heap_node_t){i, 0, folds[i].values[0]};
     }
 
     for (size_t i = count / 2; i > 0; --i) {
-        heap_down(heap, count, i - 1, folds, reverse);
+        heap_down(heap, count, i - 1, reverse);
     }
 
     while (count) {
@@ -689,41 +722,49 @@ static int heap_merge(fold_t *folds, size_t count, fold_t *result, bool reverse)
             heap[0] = heap[--count];
         }
         else {
+            node.value = folds[node.fold].values[node.index];
             heap[0] = node;
         }
 
-        heap_down(heap, count, 0, folds, reverse);
+        heap_down(heap, count, 0, reverse);
     }
 
     return 0;
 }
 
 // Reorders the heap, if necessary, to maintain the heap property.
-static void heap_down(heap_node_t *heap, size_t count, size_t i, const fold_t *folds, bool reverse) {
+static void heap_down(heap_node_t *heap, size_t count, size_t i, bool reverse) {
+    if (i >= count) {
+        return;
+    }
+
+    heap_node_t node = heap[i];
+
     while (i < count / 2) {
         size_t child = i * 2 + 1;
 
-        if (child + 1 < count && heap_before(heap[child + 1], heap[child], folds, reverse)) {
+        if (child + 1 < count && heap_before(heap[child + 1], heap[child], reverse)) {
             child++;
         }
 
-        if (!heap_before(heap[child], heap[i], folds, reverse)) {
+        if (!heap_before(heap[child], node, reverse)) {
             break;
         }
 
-        heap_node_t temp = heap[i];
         heap[i] = heap[child];
-        heap[child] = temp;
         i = child;
     }
+
+    heap[i] = node;
 }
 
 // Defines which heap node has higher priority.
-static bool heap_before(heap_node_t a, heap_node_t b, const fold_t *folds, bool reverse) {
-    int x = folds[a.fold].values[a.index];
-    int y = folds[b.fold].values[b.index];
+static bool heap_before(heap_node_t a, heap_node_t b, bool reverse) {
+    if (a.value == b.value) {
+        return a.fold < b.fold;
+    }
 
-    return (x == y ? (a.fold < b.fold) : (matches(x, y, false, reverse)));
+    return (reverse ? (a.value > b.value) : (a.value < b.value));
 }
 
 // Evaluates whether the array is mostly ordered or not.
@@ -731,7 +772,7 @@ static bool detect_order(const int *array) {
     int direction = 0;
     size_t changes = 0;
 
-    for (size_t i = 1; i < SAMPLE_SIZE; ++i) {
+    for (size_t i = 1; i < SAMPLE_SIZE; i++) {
         int current = 0;
 
         if (array[i] > array[i - 1]) {
@@ -745,13 +786,15 @@ static bool detect_order(const int *array) {
             continue;
         }
         else if (direction && direction != current) {
-            changes++;
+            if (++changes > SAMPLE_SIZE * ORDER_PERCENT / 100) {
+                return false;
+            }
         }
 
         direction = current;
     }
 
-    return changes <= SAMPLE_SIZE * ORDER_PERCENT / 100;
+    return true;
 }
 
 // Make sure the monotonic order within a fold is correct, and if not, reverse it.
@@ -761,7 +804,7 @@ static void normalize(fold_t *fold, bool reverse) {
     }
 
     if (reverse ? fold->values[0] < fold->last : fold->values[0] > fold->last) {
-        for (size_t i = 0; i < fold->length / 2; ++i) {
+        for (size_t i = 0; i < fold->length / 2; i++) {
             int temp = fold->values[i];
             fold->values[i] = fold->values[fold->length - 1 - i];
             fold->values[fold->length - 1 - i] = temp;

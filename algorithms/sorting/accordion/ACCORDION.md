@@ -26,7 +26,11 @@ The primary purpose of this project is to explore algorithm design, adaptive sor
 
 ### Improvement Ideas
 
-#### Should be quick and fast to implement
+#### Done and tested
+
+> Some more information can be found in [IMPROVEMENTS.md](IMPROVEMENTS.md).
+
+> Initial baseline: **16,332s**
 
 1. `fold_append`: increasing starting capacity from 1 -> 16, 32 or 64
 2. `merge`: allocating result's capacity beforehand
@@ -37,6 +41,12 @@ The primary purpose of this project is to explore algorithm design, adaptive sor
 7. `bellows_pull_runs`: identifying the direction outside the while loop
 8. `detect_order`: early return if threshold is reached
 9. `MAX_HEAP_SIZE`: try and compare different values
+
+> Cumulative improvement: **+45,53%** (8,897s)
+
+#### Should be quick and fast to implement
+
+> Done!
 
 #### Slightly more work to implement
 
