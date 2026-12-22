@@ -20,6 +20,21 @@ The current implementation combines first-fit element distribution, monotonic ru
 | Stable | No |
 | In-place | No |
 
+## Target
+
+After some consideration, thinking, initial profiling and optimizations, and (of course) consulting AI, I have set a target for this project. **Without making any considerable changes to the core idea of this algorithm itself, these are the numbers I am trying to reach:**
+
+```
+test.py total sort time *       : less than 5s
+total allocation calls **       : less than 25k
+cumulative allocation (MiB) *** : less than 150MiB
+peak memory (MiB) ***           : less than 150KiB
+```
+
+\* 100 elements @ 100k iterations, 1k elements @ 10k iterations, 10k elements @ 1k iterations, 100k elements @ 500 iterations, and 1mil elements @ 100 iterations
+\*\* malloc and realloc
+\*\*\* 10k elements @ 1k iterations
+
 ## Purpose
 
 The primary purpose of this project is to explore algorithm design, adaptive sorting strategies, memory management, performance profiling (`Intel VTune Profiler`) and low-level optimization rather than to replace existing sorting algorithms.
