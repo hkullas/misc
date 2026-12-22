@@ -5,17 +5,24 @@
 # SPDX-License-Identifier: MIT
 #
 
-import cProfile
+# AI-assisted tool for performance testing and memory profiling.
+
 import ctypes
 import itertools
 import math
-import pstats
 import random
 import statistics
 import sys
 import time
-import tracemalloc
 from pathlib import Path
+
+
+class MemoryStats(ctypes.Structure):
+    _fields_ = [(name, ctypes.c_size_t) for name in (
+        "malloc_calls", "realloc_calls", "free_calls",
+        "allocated_bytes", "freed_bytes", "current_bytes", "peak_bytes",
+    )]
+
 
 lib = ctypes.CDLL(str(Path("accordion.dll").resolve()))
 
@@ -38,10 +45,48 @@ def accordion_sort(values: list[int], reverse: bool = False) -> list[int]:
     return list(array)
 
 
-#
-# The following code is for testing and benchmarking the Accordion Sort implementation.
-# AI-assisted code generation was used for these:
-#
+def run_memory(list_size: int, patterns: list[str]) -> None:
+    random.seed(777)
+
+    profile_lib = ctypes.CDLL("./accordion_mem_prof.dll")
+
+    profile_lib.accordion_sort.argtypes = lib.accordion_sort.argtypes
+    profile_lib.accordion_sort.restype = lib.accordion_sort.restype
+
+    try:
+        reset = profile_lib.memory_profile_reset
+        get_stats = profile_lib.memory_profile_get_stats
+    except AttributeError as exc:
+        raise RuntimeError("Compile DLL with ACCORDION_MEMORY_PROFILE") from exc
+
+    reset.argtypes = []
+    reset.restype = None
+    get_stats.argtypes = []
+    get_stats.restype = MemoryStats
+
+    if get_stats().current_bytes:
+        raise RuntimeError("Outstanding allocations before profiling")
+    reset()
+    for pattern in patterns:
+        values = _generate_list(list_size, pattern)
+        reverse = random.choice((True, False))
+        expected = sorted(values, reverse=reverse)
+        array = (ctypes.c_int * len(values))(*values)
+        if profile_lib.accordion_sort(array, len(array), reverse) != 0:
+            raise RuntimeError("Accordion Sort failed!")
+        if list(array) != expected:
+            raise AssertionError(f"Memory benchmark failed: {pattern}")
+        if get_stats().current_bytes:
+            raise RuntimeError(f"Outstanding allocations after sort: {pattern}")
+
+    stats = get_stats()
+    print(f"\nMEMORY PROFILE: {list_size} elements, {len(patterns)} iterations")
+    for name in ("malloc_calls", "realloc_calls", "free_calls"):
+        print(f"{name:20}: {getattr(stats, name):,}")
+    for name in ("allocated_bytes", "freed_bytes", "current_bytes", "peak_bytes"):
+        value = getattr(stats, name)
+        print(f"{name:20}: {value:,} B ({value / 1024:.2f} KiB)")
+
 
 def test_correctness() -> None:
     count = 0
@@ -105,10 +150,8 @@ def timing_statistics(samples: list[int]) -> str:
     return (f"Median: {median:.2f}us | " f"StdDev: {stdev:.2f}us | " f"P95: {p95:.2f}us")
 
 
-def run_all(list_size: int = 256, iterations: int = 100, profile_mode: int = 0,
-            extended: bool = False) -> dict[str, int] | None:
-
-    if profile_mode == 3:
+def run_all(list_size: int = 256, iterations: int = 100, profile_mode: int = 0) -> dict[str, int] | None:
+    if profile_mode == 1:
         test_correctness()
         return
 
@@ -147,7 +190,7 @@ def run_all(list_size: int = 256, iterations: int = 100, profile_mode: int = 0,
         "unique_1000",
     )
 
-    if extended:
+    if profile_mode == 2:
         patterns = extended_patterns
 
     elapsed_ns = {name: 0 for name in algorithms}
@@ -168,22 +211,11 @@ def run_all(list_size: int = 256, iterations: int = 100, profile_mode: int = 0,
         patterns * ((iterations + len(patterns) - 1) // len(patterns))
     )[:iterations]
 
+    if profile_mode == 3:
+        run_memory(list_size, test_patterns)
+        return None
+
     random.shuffle(test_patterns)
-
-    # =====
-    # Run benchmarks.
-
-    profiler = cProfile.Profile()
-    memory_peaks = {name: [] for name in algorithms}
-    pattern_memory_peaks = {
-        pattern: {name: [] for name in algorithms}
-        for pattern in dict.fromkeys(patterns)
-    }
-    memory_current = {name: [] for name in algorithms}
-    pattern_memory_current = {
-        pattern: {name: [] for name in algorithms}
-        for pattern in dict.fromkeys(patterns)
-    }
 
     for pattern in test_patterns:
         reverse = random.choice((True, False))
@@ -193,10 +225,6 @@ def run_all(list_size: int = 256, iterations: int = 100, profile_mode: int = 0,
         random.shuffle(execution_order)
         for name in execution_order:
             unsorted_list = base_list.copy()
-            if profile_mode == 1:
-                profiler.enable()
-            elif profile_mode == 2:
-                tracemalloc.start()
             if name == "Accordion":
                 array = (ctypes.c_int * len(unsorted_list))(*unsorted_list)
                 start = time.perf_counter_ns()
@@ -209,15 +237,6 @@ def run_all(list_size: int = 256, iterations: int = 100, profile_mode: int = 0,
                 start = time.perf_counter_ns()
                 sorted_list = sorted(unsorted_list, reverse=reverse)
                 end = time.perf_counter_ns()
-            if profile_mode == 1:
-                profiler.disable()
-            elif profile_mode == 2:
-                current, peak = tracemalloc.get_traced_memory()
-                tracemalloc.stop()
-                memory_peaks[name].append(peak)
-                pattern_memory_peaks[pattern][name].append(peak)
-                memory_current[name].append(current)
-                pattern_memory_current[pattern][name].append(current)
             elapsed_ns[name] += end - start
             pattern_elapsed_ns[pattern][name] += end - start
             timings[name].append(end - start)
@@ -231,11 +250,8 @@ def run_all(list_size: int = 256, iterations: int = 100, profile_mode: int = 0,
                 print(base_list, "<- ORIGINAL")
                 raise AssertionError("Benchmark correctness check failed")
 
-    # =====
-    # Show benchmark results.
-
     longest_name_len = max(map(len, algorithms))
-    print(f"\nAverage time for {iterations} iterations of {list_size} elements:")
+    print(f"\n==========\nAverage time for {iterations} iterations of {list_size} elements:")
     for name, elapsed in elapsed_ns.items():
         average_us = elapsed / iterations / 1_000
         print(f"{name.ljust(longest_name_len)} :", f"{average_us:.1f}us ({average_us / 1_000:.3f}ms)", timing_statistics(timings[name]))
@@ -247,28 +263,6 @@ def run_all(list_size: int = 256, iterations: int = 100, profile_mode: int = 0,
         for name, elapsed in results.items():
             average_us = elapsed / count / 1_000
             print(f"{name.ljust(longest_name_len)} :", f"{average_us:.1f}us ({average_us / 1_000:.3f}ms)", timing_statistics(pattern_timings[pattern][name]))
-    if profile_mode == 1:
-        pstats.Stats(profiler).sort_stats("tottime").print_stats()
-    elif profile_mode == 2:
-        print("\nMEMORY USAGE (PEAK):")
-        for name, peaks in memory_peaks.items():
-            print(f"{name.ljust(longest_name_len)} : " f"Avg: {statistics.mean(peaks) / 1024:.2f} KiB | " f"Max: {max(peaks) / 1024:.2f} KiB")
-        for pattern, results in pattern_memory_peaks.items():
-            if pattern_counts[pattern] == 0:
-                continue
-            print(f"\n{pattern.upper()}:")
-            for name, peaks in results.items():
-                print(f"{name.ljust(longest_name_len)} : " f"Avg: {statistics.mean(peaks) / 1024:.2f} KiB | " f"Max: {max(peaks) / 1024:.2f} KiB")
-        print("\nMEMORY USAGE (CURRENT):")
-        for name, samples in memory_current.items():
-            print(f"{name.ljust(longest_name_len)} : " f"Avg: {statistics.mean(samples) / 1024:.2f} KiB | " f"Max: {max(samples) / 1024:.2f} KiB")
-        for pattern, results in pattern_memory_current.items():
-            if pattern_counts[pattern] == 0:
-                continue
-            print(f"\n{pattern.upper()}:")
-            for name, samples in results.items():
-                print(f"{name.ljust(longest_name_len)} : " f"Avg: {statistics.mean(samples) / 1024:.2f} KiB | " f"Max: {max(samples) / 1024:.2f} KiB")
-
     return elapsed_ns
 
 
@@ -349,6 +343,8 @@ def _generate_list(size: int, pattern: str) -> list[int]:
 
 
 def run_default_suite() -> None:
+    test_correctness()
+
     benchmarks = (
         (100, 100000),
         (1000, 10000),
@@ -392,9 +388,13 @@ if __name__ == "__main__":
     if len(sys.argv) == 1:
         run_default_suite()
     else:
-        list_size = int(sys.argv[1])
-        iterations = int(sys.argv[2]) if len(sys.argv) > 2 else 100
-        profile_mode = int(sys.argv[3]) if len(sys.argv) > 3 else 0
-        extended = len(sys.argv) > 4 and sys.argv[4] == "extended"
-        run_all(list_size, iterations, profile_mode, extended)
+        if len(sys.argv) not in (3, 4):
+            raise SystemExit("Usage: test.py [elements iterations [mode]]")
+        profile_mode = int(sys.argv[3]) if len(sys.argv) == 4 else 0
+        if profile_mode not in (0, 1, 2, 3):
+            raise SystemExit("Mode must be 0, 1, 2 or 3")
+        if profile_mode == 1:
+            test_correctness()
+        else:
+            run_all(int(sys.argv[1]), int(sys.argv[2]), profile_mode)
     print()

@@ -48,11 +48,11 @@
 
 ### Interim analysis
 
-> Intel VTune Profiler
+> **Intel VTune Profiler**
 
 | Function / Module | Before | Current | Change
 | :--- | :--- | :--- | :--- |
-| `ucrtbase.dll` ^1^ | 5,464s | 2,035s | -62,8% |
+| `ucrtbase.dll` * | 5,464s | 2,035s | -62,8% |
 | `accordion.dll` | 3,748s | 3,386 | -9,7% |
 | `heap_down` | 1,115s | 1,121s | +0,5% |
 | `heap_before` | 0,823s | 0,185s | -77,5% |
@@ -60,7 +60,7 @@
 | `bellows_pull_singles` | 0,308s | 0,415s | +34,7% |
 | `merge` | 0,170s | 0,247 | +45,3% |
 
-^1^ Basically all reallocs, etc.
+* Basically all reallocs, etc.
 
 | Function | CPU time | CPU time |
 | :--- | :--- | :--- |
@@ -70,3 +70,57 @@
 | `merge` | 0,247s | 7,3% |
 | `heap_before` | 0,185s | 5,5% |
 | `heap_merge` | 0,123s | 3,6% |
+
+## Second set
+
+10. `heap_merge`: direct memory write without `fold_append`
+  - tiny improvement (most likely, really close to error marginal)
+  - but keep it because this got rid of unnecessary function calls and capacity checks
+
+11. `merge`: direct memory write without `fold_append`
+  - especially "nearly sorted" and "few unique" benefitted from this
+  - keeping this one, definitely
+
+12. `fold_append_single`: new, specialized function to write only one element
+  - somewhat weirdly enough, this improved larger lists more than smaller lists
+  - still, win is a win, and this one is a keeper
+
+**21. reuse of the active folds' memory**
+  - _two different versions were tested and compared_
+  - huge improvement in memory usage and, therefore, in performance as well
+  - allocation calls -53,85%, cumulative allocation -46,99% and time -10,48% at the cost of peak memory +34,31%
+  - it is definitely a keeper
+
+22. `bellows_push`: reusing memory buffers
+  - no difference; mallocs were transformed to reallocs, thus free calls happened less, but at the cost of speed
+  - **this is not kept**
+
+23. `k_way_merge`: reusing memory buffers
+  - not tested; most likely same result than with #22
+  - **not tested**
+
+**24. localized memory buffer and/or pool**
+  - _two different versions were tested and compared, both of them simultaneously showed the best results_
+  - overall better (than after #21) in every other aspect except (numeric) amount of reallocs and, therefore, peak memory
+    - average speed in all tests: -8,64% (biggest improvement in smaller list sizes, -10,43%, which is very needed!)
+    - cumulative allocation: -18,64%
+    - peak memory: +47,53% (currently 186,50KiB)
+  - most definitely a keeper!
+
+### Interim analysis
+
+> **Intel VTune Profiler**
+
+| Function / Module | Before (#12) | Current (#24) | Change
+| :--- | :--- | :--- | :--- |
+| `accordion.dll` | 3,301s | 2,930s | -3,3% |
+| `ucrtbase.dll` | 1,995s | 0,455s | -77,2% |
+
+| Function | CPU time | CPU time |
+| :--- | :--- | :--- |
+| `heap_down` | 1,143s | 39,0% |
+| `merge` | 0,624s | 21,3% |
+| `bellows_pull_singles` | 0,399s | 13,6% |
+| `heap_merge` | 0,228s | 7,8% |
+| `heap_before` | 0,138s | 4,7% |
+| `fold_append_single` | 0,107s | 3,7% |

@@ -64,15 +64,25 @@ Overall averages are weighted by iteration count. Negative difference means Acco
 
 > Cumulative improvement: **+45,53%** (8,897s)
 
+10. `heap_merge`: direct memory write without `fold_append`
+11. `merge`: direct memory write without `fold_append`
+12. `fold_append_single`: new, specialized function to write only one element
+
+> Cumulative allocation: 399,37MiB; Peak memory: 94,12KiB
+
+21. reuse of the active folds' memory
+
+> Cumulative allocation: 211,70MiB; Peak memory: 126,42KiB
+
+22. `bellows_push`: reusing memory buffers --> **failed attempt**
+23. `k_way_merge`: reusing memory buffers --> **most likely failed attempt based on experience from #22**
+
 #### Should be quick and fast to implement
 
 > Done!
 
 #### Slightly more work to implement
 
-10. `heap_merge`: direct memory write without `fold_append`
-11. `merge`: direct memory write without `fold_append`
-12. `fold_append_single`: new, specialized function to write only one element
 13. `merge`: caching current left and right elements
 14. `merge`: removal of streak counters
 15. `merge`: moving the gallop check outside of the loop
@@ -84,10 +94,7 @@ Overall averages are weighted by iteration count. Negative difference means Acco
 
 #### Memory management in general
 
-21. reuse of the active folds' memory
-22. `bellows_push`: reusing memory buffers
-23. `k_way_merge`: reusing memory buffers
-24. localized memory buffer and/or pool
+> Done!
 
 #### Algorithmic experiments
 
