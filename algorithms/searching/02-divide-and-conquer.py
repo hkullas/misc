@@ -88,10 +88,10 @@ class Searcher:
     def _jump_search(num_list: list[int], value: int) -> int:
         if len(num_list) == 0:
             return -1
-        current_pos = 0
-        previous_pos = current_pos
         if num_list[0] == value:
             return 0
+        current_pos = 0
+        previous_pos = current_pos
         jump_size = math.floor(math.sqrt(len(num_list)))
         found_pos = -1
         while current_pos < len(num_list) - 1:
