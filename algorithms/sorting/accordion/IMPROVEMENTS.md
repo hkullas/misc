@@ -124,3 +124,5 @@
 | `heap_merge` | 0,228s | 7,8% |
 | `heap_before` | 0,138s | 4,7% |
 | `fold_append_single` | 0,107s | 3,7% |
+
+## Third set
