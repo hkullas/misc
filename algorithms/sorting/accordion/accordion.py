@@ -5,19 +5,8 @@
 # SPDX-License-Identifier: MIT
 #
 
-import cProfile
 import heapq
-import itertools
-import math
-import pstats
-import random
-import statistics
-import sys
-import time
-import tracemalloc
 from enum import Enum
-
-from line_profiler import profile
 
 
 class CustomAlgorithm(Enum):
@@ -35,7 +24,6 @@ class Sorter:
 
 
     @staticmethod
-    # @profile
     def _accordion18_sort(unsorted_list: list[int], reverse: bool = False) -> list[int]:
         list_len = len(unsorted_list)
 
@@ -174,7 +162,6 @@ class Sorter:
         # NOTE: A full version of Accordion Sort for larger lists.
         # ==========
 
-        # @profile
         def detect_order() -> bool:
             direction = 0
             changes = 0
@@ -190,7 +177,6 @@ class Sorter:
                 direction = current_direction
             return changes <= sample_size * order_percent // 100
 
-        # @profile
         def bellows_pull_runs() -> None:
             accordion.append([unsorted_list[0]])
             start_pos = 0
@@ -216,7 +202,6 @@ class Sorter:
                         accordion.clear()
                     accordion.append([current_num])
 
-        # @profile
         def bellows_pull() -> None:
             start = 0
             while start < list_len:
@@ -247,7 +232,6 @@ class Sorter:
                     accordion.append(unsorted_list[start:end])
                 start = end
 
-        # @profile
         def bellows_push(*folds: list[int]) -> list[int]:
             current = folds
             current_len = len(current)
@@ -265,7 +249,6 @@ class Sorter:
                 current_len = len(current)
             return current[0]
 
-        # @profile
         def merge(left: list[int], right: list[int]) -> list[int]:
             if not reverse:
                 if left[0] > left[-1]:
@@ -310,13 +293,10 @@ class Sorter:
             result.extend(right[right_index:])
             return result
 
-        # @profile
         def merge_galloping(left: list[int], right: list[int]) -> list[int]:
             if min(len(left), len(right)) < min_len:
                 return merge(left, right)
-            # @profile
             def gallop(values: list[int], start: int, size: int, target: int, inclusive: bool) -> int:
-                # @profile
                 def matches(value: int) -> bool:
                     if not reverse:
                         return value <= target if inclusive else value < target
@@ -384,7 +364,6 @@ class Sorter:
             result.extend(right[right_index:])
             return result
 
-        # @profile
         def k_way_merge(*folds: list[int]) -> list[int]:
             if not folds:
                 return []
