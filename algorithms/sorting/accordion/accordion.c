@@ -163,14 +163,55 @@ static int standard_accordion_sort(int *array, size_t length, bool reverse) {
         return -1;
     }
 
+    size_t end = 1;
+
+    while (end < length && array[end] == array[0]) {
+        end++;
+    }
+
+    if (end == length) {
+        return 0;
+    }
+
+    bool ascending = array[end] > array[0];
+    end++;
+
+    if (ascending) {
+        while (end < length && array[end] >= array[end - 1]) {
+            end++;
+        }
+    }
+    else {
+        while (end < length && array[end] <= array[end - 1]) {
+            end++;
+        }
+    }
+
+    if (end == length) {
+        if (ascending == reverse) {
+            for (size_t i = 0; i < length / 2; i++) {
+                int temp = array[i];
+                array[i] = array[length - 1 - i];
+                array[length - 1 - i] = temp;
+            }
+        }
+
+        return 0;
+    }
+
     fold_t accordion[MAX_FOLDS] = {0};
     size_t count = 0;
     fold_list_t compressed = {0};
-    fold_t result = {0};
     bool ordered = detect_order(array);
     merge_func_t merge_function;
     int status;
     fold_t working[MAX_FOLDS] = {0};
+
+    fold_t result = {
+        .capacity = length,
+        .values = array,
+        .borrowed = true
+    };
 
     compressed.storage_capacity = length;
 
@@ -200,10 +241,6 @@ static int standard_accordion_sort(int *array, size_t length, bool reverse) {
     }
     else {
         status = bellows_push(accordion, count, &result, reverse, merge_function);
-    }
-
-    if (!status) {
-        memcpy(array, result.values, length * sizeof(int));
     }
 
 cleanup:
@@ -379,12 +416,14 @@ static int bellows_pull_runs(const int *array, size_t length, fold_t *accordion,
         }
 
         int last = array[end - 1];
+        bool ascending = first <= last;
+        bool descending = first >= last;
         bool appended = false;
 
         for (size_t i = 0; i < *count; i++) {
             fold_t *f = &accordion[i];
 
-            if ((f->values[0] <= f->last && f->last <= first && first <= last) || (f->values[0] >= f->last && f->last >= first && first >= last)) {
+            if ((ascending && f->last <= first && f->values[0] <= f->last) || (descending && f->last >= first && f->values[0] >= f->last)) {
                 if (fold_append(f, array + start, end - start)) {
                     return -1;
                 }
@@ -569,6 +608,10 @@ static int bellows_push(fold_t *folds, size_t count, fold_t *result, bool revers
     }
 
     while (count > 1) {
+        if (count == 2) {
+            return merge_function(&folds[0], &folds[1], result, reverse);
+        }
+
         size_t out = 0;
 
         for (size_t i = 0; i + 1 < count; i += 2) {
@@ -594,8 +637,7 @@ static int bellows_push(fold_t *folds, size_t count, fold_t *result, bool revers
     }
 
     if (count) {
-        *result = folds[0];
-        folds[0] = (fold_t){0};
+        return fold_append(result, folds[0].values, folds[0].length);
     }
 
     return 0;
@@ -659,43 +701,55 @@ static int merge(fold_t *left, fold_t *right, fold_t *result, bool reverse, bool
 
     size_t left_index = 0;
     size_t right_index = 0;
-    size_t left_streak = 0;
-    size_t right_streak = 0;
 
-    // Regular two-way merge.
-    while (left_index < left->length && right_index < right->length) {
-        if (matches(left->values[left_index], right->values[right_index], true, reverse)) {
-            result->values[result->length++] = left->values[left_index++];
+    if (galloping) {
+        // Galloping search optimization.
+        size_t left_streak = 0;
+        size_t right_streak = 0;
 
-            left_streak++;
-            right_streak = 0;
+        while (left_index < left->length && right_index < right->length) {
+            if (matches(left->values[left_index], right->values[right_index], true, reverse)) {
+                result->values[result->length++] = left->values[left_index++];
 
-            // Galloping search optimization.
-            if (galloping && left_streak >= GALLOP_THRESHOLD && left_index < left->length) {
-                size_t end = gallop(left->values, left_index, left->length, right->values[right_index], true, reverse);
+                left_streak++;
+                right_streak = 0;
 
-                memcpy(result->values + result->length, left->values + left_index, (end - left_index) * sizeof(int));
-                result->length += end - left_index;
+                if (left_streak >= GALLOP_THRESHOLD && left_index < left->length) {
+                    size_t end = gallop(left->values, left_index, left->length, right->values[right_index], true, reverse);
 
-                left_index = end;
+                    memcpy(result->values + result->length, left->values + left_index, (end - left_index) * sizeof(int));
+                    result->length += end - left_index;
+
+                    left_index = end;
+                    left_streak = 0;
+                }
+            }
+            else {
+                result->values[result->length++] = right->values[right_index++];
+
+                right_streak++;
                 left_streak = 0;
+
+                if (right_streak >= GALLOP_THRESHOLD && right_index < right->length) {
+                    size_t end = gallop(right->values, right_index, right->length, left->values[left_index], false, reverse);
+
+                    memcpy(result->values + result->length, right->values + right_index, (end - right_index) * sizeof(int));
+                    result->length += end - right_index;
+
+                    right_index = end;
+                    right_streak = 0;
+                }
             }
         }
-        else {
-            result->values[result->length++] = right->values[right_index++];
-
-            right_streak++;
-            left_streak = 0;
-
-            // Galloping search optimization.
-            if (galloping && right_streak >= GALLOP_THRESHOLD && right_index < right->length) {
-                size_t end = gallop(right->values, right_index, right->length, left->values[left_index], false, reverse);
-
-                memcpy(result->values + result->length, right->values + right_index, (end - right_index) * sizeof(int));
-                result->length += end - right_index;
-
-                right_index = end;
-                right_streak = 0;
+    }
+    else {
+        // Regular two-way merge.
+        while (left_index < left->length && right_index < right->length) {
+            if (matches(left->values[left_index], right->values[right_index], true, reverse)) {
+                result->values[result->length++] = left->values[left_index++];
+            }
+            else {
+                result->values[result->length++] = right->values[right_index++];
             }
         }
     }
@@ -762,6 +816,10 @@ static int k_way_merge(fold_t *folds, size_t count, fold_t *result, bool reverse
     }
 
     while (count > 1) {
+        if (count <= MAX_HEAP_SIZE) {
+            return heap_merge(folds, count, result, reverse);
+        }
+
         size_t out = 0;
 
         for (size_t i = 0; i < count;) {
@@ -797,8 +855,7 @@ static int k_way_merge(fold_t *folds, size_t count, fold_t *result, bool reverse
     }
 
     if (count) {
-        *result = folds[0];
-        folds[0] = (fold_t){0};
+        return fold_append(result, folds[0].values, folds[0].length);
     }
 
     return 0;
@@ -812,13 +869,21 @@ static int heap_merge(fold_t *folds, size_t count, fold_t *result, bool reverse)
         capacity += folds[i].length;
     }
 
-    result->values = MEM_MALLOC(capacity * sizeof(int));
+    if (capacity > result->capacity) {
+        if (result->borrowed) {
+            return -1;
+        }
 
-    if (!result->values) {
-        return -1;
+        result->values = MEM_MALLOC(capacity * sizeof(int));
+
+        if (!result->values) {
+            return -1;
+        }
+
+        result->capacity = capacity;
     }
 
-    result->capacity = capacity;
+    fold_clear(result);
 
     heap_node_t heap[MAX_HEAP_SIZE];
 

@@ -77,6 +77,15 @@ Current tests can be found here: [test.py](test.py). (_Yes, as a `*.dll` library
 
 22. `bellows_push`: reusing memory buffers --> **failed attempt**
 23. `k_way_merge`: reusing memory buffers --> **most likely failed attempt based on experience from #22**
+24. localized memory buffer and/or pool
+13. `merge`: caching current left and right elements --> **failed attempt**
+14. `merge`: removal of streak counters --> **failed attempt**
+15. `merge`: moving the gallop check outside of the loop
+16. `fold_t`: caching first element --> **failed attempt**
+17. `fold_t`: saving direction to metadata --> **failed attempt**
+18. `bellows_pull_runs`: defining run direction before fit-checks
+19. `standard_accordion_sort`: similar monotonic fast path than in lite-version
+20. writing the last merge directly to the original array
 
 #### Should be quick and fast to implement
 
@@ -84,14 +93,7 @@ Current tests can be found here: [test.py](test.py). (_Yes, as a `*.dll` library
 
 #### Slightly more work to implement
 
-13. `merge`: caching current left and right elements
-14. `merge`: removal of streak counters
-15. `merge`: moving the gallop check outside of the loop
-16. `fold_t`: caching first element
-17. `fold_t`: saving direction to metadata
-18. `bellows_pull_runs`: defining run direction before fit-checks
-19. `standard_accordion_sort`: similar monotonic fast path than in lite-version
-20. writing the last merge directly to the original array
+> Done!
 
 #### Memory management in general
 
