@@ -25,10 +25,10 @@ The current implementation combines first-fit element distribution, monotonic ru
 After some consideration, thinking, initial profiling and optimizations, and (of course) consulting AI, I have set a target for this project. **Without making any considerable changes to the core idea of this algorithm itself, these are the numbers I am trying to reach:**
 
 ```
-test.py total sort time *       : less than 5s
-total allocation calls **       : less than 25k
-cumulative allocation (MiB) *** : less than 150MiB
-peak memory (MiB) ***           : less than 150KiB
+test.py total sort time *       : less than 5s     : 5,254s
+total allocation calls **       : less than 25k    : 33 335
+cumulative allocation (MiB) *** : less than 150MiB : 91,07MiB (reached!)
+peak memory (MiB) ***           : less than 150KiB : 147,44KiB (reached!)
 ```
 
 > \* 100 elements @ 100k iterations, 1k elements @ 10k iterations, 10k elements @ 1k iterations, 100k elements @ 500 iterations, and 1mil elements @ 100 iterations (with different kind of data, see more in [test.py](test.py))
@@ -47,46 +47,6 @@ Current tests can be found here: [test.py](test.py). (_Yes, as a `*.dll` library
 
 ### Improvement Ideas
 
-#### Done and tested
-
-> Some more information can be found in [IMPROVEMENTS.md](IMPROVEMENTS.md).
-
-> Initial baseline: **16,332s**
-
-1. `fold_append`: increasing starting capacity from 1 -> 16, 32 or 64
-2. `merge`: allocating result's capacity beforehand
-3. `heap_merge`: allocating result's capacity beforehand
-4. `heap_before`: direct comparison without `matches`
-5. `heap_node_t`: caching the value of elements
-6. `heap_down`: hole-based sift-down
-7. `bellows_pull_runs`: identifying the direction outside the while loop
-8. `detect_order`: early return if threshold is reached
-9. `MAX_HEAP_SIZE`: try and compare different values
-
-> Cumulative improvement: **+45,53%** (8,897s)
-
-10. `heap_merge`: direct memory write without `fold_append`
-11. `merge`: direct memory write without `fold_append`
-12. `fold_append_single`: new, specialized function to write only one element
-
-> Cumulative allocation: 399,37MiB; Peak memory: 94,12KiB
-
-21. reuse of the active folds' memory
-
-> Cumulative allocation: 211,70MiB; Peak memory: 126,42KiB
-
-22. `bellows_push`: reusing memory buffers --> **failed attempt**
-23. `k_way_merge`: reusing memory buffers --> **most likely failed attempt based on experience from #22**
-24. localized memory buffer and/or pool
-13. `merge`: caching current left and right elements --> **failed attempt**
-14. `merge`: removal of streak counters --> **failed attempt**
-15. `merge`: moving the gallop check outside of the loop
-16. `fold_t`: caching first element --> **failed attempt**
-17. `fold_t`: saving direction to metadata --> **failed attempt**
-18. `bellows_pull_runs`: defining run direction before fit-checks
-19. `standard_accordion_sort`: similar monotonic fast path than in lite-version
-20. writing the last merge directly to the original array
-
 #### Should be quick and fast to implement
 
 > Done!
@@ -101,17 +61,16 @@ Current tests can be found here: [test.py](test.py). (_Yes, as a `*.dll` library
 
 #### Algorithmic experiments
 
-25. `bellows_pull_singles` and `bellows_pull_runs`: first fit (current) vs best fit vs other similar strategies
-26. singles (`bellows_pull_singles`) vs runs (`_runs`) vs adaptive
-27. `detect_order`: re-evaluation
-28. `gallop`: alternative search algorithms
+> Done!
 
 #### Backlog from Python prototype
 
-29. `bellows_pull_singles` and `bellows_pull_runs`: favoring the smallest fold
-30. `bellows_pull_singles` and `bellows_pull_runs`: fit check for folds in reverse order
-31. `bellows_pull_singles` and `bellows_pull_runs`: fit check for folds in alternating order
-32. `bellows_pull_singles` and `bellows_pull_runs`: fit check for folds in random order
-33. `bellows_pull_runs`: always placing monotonic runs (with the length of at least _X_) in new fold
-34. `bellows_pull_singles` and `bellows_pull_runs`: simplifying fit-checks in if conditions
-35. new set of benchmarks for different `define` macro values
+> Done!
+
+#### Incoming ideas...
+
+> Done!
+
+#### Improvements from VTuner profiling
+
+> Done!

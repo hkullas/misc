@@ -149,11 +149,11 @@ def test_correctness() -> None:
 
 def timing_statistics(samples: list[int]) -> str:
     ordered = sorted(samples)
-    median = statistics.median(samples) / 1000
-    stdev = statistics.pstdev(samples) / 1000
-    p95 = ordered[math.ceil(len(ordered) * 0.95) - 1] / 1000
+    median = statistics.median(samples)
+    stdev = statistics.pstdev(samples)
+    p95 = ordered[math.ceil(len(ordered) * 0.95) - 1]
 
-    return (f"Median: {median:.2f}us | " f"StdDev: {stdev:.2f}us | " f"P95: {p95:.2f}us")
+    return (f"Median: {median:.2f}ns | " f"StdDev: {stdev:.2f}ns | " f"P95: {p95:.2f}ns")
 
 
 def run_all(list_size: int = 256, iterations: int = 100, profile_mode: int = 0) -> dict[str, int] | None:
@@ -168,7 +168,7 @@ def run_all(list_size: int = 256, iterations: int = 100, profile_mode: int = 0) 
 
     algorithms = {
         "Accordion": accordion_sort,
-        "sorted": sorted,
+        # "sorted": sorted,
         "Introsort": intro_lib.introsort,
         "NumPy Stable": "stable",
         # "NumPy Heap": "heapsort",
@@ -226,8 +226,20 @@ def run_all(list_size: int = 256, iterations: int = 100, profile_mode: int = 0) 
         return None
 
     random.shuffle(test_patterns)
+    """
+    test_patterns.sort()
+    previous_pattern = None
+    """
 
     for pattern in test_patterns:
+        """
+        if pattern != previous_pattern:
+            if previous_pattern is not None:
+                print(previous_pattern.upper(), flush=True)
+                lib.print_fold_stats()
+
+            previous_pattern = pattern
+        """
         reverse = random.choice((True, False))
         pattern_counts[pattern] += 1
         base_list = _generate_list(list_size, pattern)
@@ -272,20 +284,25 @@ def run_all(list_size: int = 256, iterations: int = 100, profile_mode: int = 0) 
                 print(sorted_list, "<- WRONG")
                 print(base_list, "<- ORIGINAL")
                 raise AssertionError("Benchmark correctness check failed")
+    """
+    if previous_pattern is not None:
+        print(previous_pattern.upper(), flush=True)
+        lib.print_fold_stats()
+    """
 
     longest_name_len = max(map(len, algorithms))
     print(f"\n==========\nAverage time for {iterations} iterations of {list_size} elements:")
     for name, elapsed in elapsed_ns.items():
-        average_us = elapsed / iterations / 1_000
-        print(f"{name.ljust(longest_name_len)} :", f"{average_us:.1f}us ({average_us / 1_000:.3f}ms)", timing_statistics(timings[name]))
+        average_us = elapsed / iterations
+        print(f"{name.ljust(longest_name_len)} :", f"{average_us:.1f}ns ({average_us / 1_000:.3f}us)", timing_statistics(timings[name]))
     for pattern, results in pattern_elapsed_ns.items():
         count = pattern_counts[pattern]
         if count == 0:
             continue
         print(f"\n{pattern.upper()} ({count} iterations):")
         for name, elapsed in results.items():
-            average_us = elapsed / count / 1_000
-            print(f"{name.ljust(longest_name_len)} :", f"{average_us:.1f}us ({average_us / 1_000:.3f}ms)", timing_statistics(pattern_timings[pattern][name]))
+            average_us = elapsed / count
+            print(f"{name.ljust(longest_name_len)} :", f"{average_us:.1f}ns ({average_us / 1_000:.3f}us)", timing_statistics(pattern_timings[pattern][name]))
     return elapsed_ns
 
 
@@ -392,17 +409,17 @@ def run_default_suite() -> None:
     print("\n===== COLLECTIVE BENCHMARK SUMMARY =====")
     header = f"{'Elements':>10} {'Iterations':>12}"
     for name in totals:
-        header += f" {name + ' (us)':>20}"
+        header += f" {name + ' (ns)':>20}"
     print(header)
     for list_size, iterations, elapsed in results:
         row = f"{list_size:>10} {iterations:>12}"
         for name in totals:
-            row += f" {elapsed[name] / iterations / 1000:>20.2f}"
+            row += f" {elapsed[name] / iterations:>20.2f}"
         print(row)
     print("-" * len(header))
     row = f"{'Overall':>10} {total_iterations:>12}"
     for name, duration in totals.items():
-        row += f" {duration / total_iterations / 1000:>20.2f}"
+        row += f" {duration / total_iterations:>20.2f}"
     print(row)
     print("\nTotal sorting time:")
     for name, duration in totals.items():

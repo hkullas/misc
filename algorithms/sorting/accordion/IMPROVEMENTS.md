@@ -202,3 +202,149 @@
 | `heap_merge` | 0,245s | 8,9% |
 | `heap_before` | 0,168s | 6,1% |
 | `fold_append_single` | 0,167s | 6,1% |
+
+# Fourth set
+
+25. `bellows_pull_singles` and `bellows_pull_runs`: first fit (current) vs best fit vs other similar strategies
+  - best fit was not better than first fit
+  - another strategy tested was "approximate best fit"
+    - decision whether the fold was considered good enough was based on approximation from detect_order sample data
+    - if the current value was below the threshold (5%, 10% and 20% were tested), it was appended into that fold immediately
+    - this was better than best fit, but still not better than initial design of first fit
+  - **not kept**
+
+26. singles (`bellows_pull_singles`) vs runs (`_runs`) vs adaptive
+  - even though this in itself did not turn into anything, it was expected
+  - more value was in what it revealed:
+    - singles only
+      - as a whole, no speed difference
+      - but with 1mil elements nearly sorted was -8,29% and mixed runs a whopping +36,93%
+      - however, total allocations, cumulative memory and peak memory were -12,48%, -3,36% and +1,48% respectively
+    - runs only
+      - same here with the total speed difference; nada
+      - memory profile slightly worse than with adaptive
+      - but, few unique tests got significately slower
+        - with 10k, 100k and 1mil elements 4,90x, 5,01x and 4,38x slower(!)
+  - so, not keeping as is, but valuable data for future optimizations
+  - **not kep**
+
+27. `detect_order`: re-evaluation
+  - the intent was to get random, duplicates and nearly sorted faster (-3,15%, -2,52% and -7,55%, respectively)
+    - success
+    - although reverse sorted took a somewhat bigger hit (it was already fast, so acceptable)
+    - and cumulative memory also increased by 9,49%
+  - nevertheless, as a trade-off, this is a win
+
+28. `gallop`: alternative search algorithms
+  - tested binary only, exponential only, linear only, interpolation only, mix-n-match, etc.
+  - profiling to see the differences in certain parts of the algorithm
+  - "extended adaptive" (linear for short lists -> exponential into binary for others) as a final test
+  - more complicated implementation for gallop with no better performance
+  - therefore, **not kept**
+
+### Interim analysis
+
+> Speed performance
+> Different types of lists: random, duplicates, nearly sorted, mixed runs, sorted, reverse sorted, few unique and all equal
+
+| Elements | #20 | #28 | Change |
+| :--- | :--- | :--- | :--- |
+| 100 | 2,87us | 2,79us | -1,76% |
+| 1 000 | 29,98us | 28,75us | -4,10% |
+| 10 000 | 329,29us | 309,90us | -5,89% |
+| 100 000 | 3 583,70us | 3 457,59us | -3,52% |
+| 1 000 000 | 40 491,45us | 38 837,47us | -4,08% |
+| Total | 6,754s | 6,489s | -3,92% |
+
+> Memory usage
+
+| Measurement | #20 | #28 | Change |
+| :--- | :--- | :--- | :--- |
+| Malloc | 23 221 | 13 640 | -41,26% |
+| Realloc | 22 141 | 22 606 | +2,10% |
+| Allocations in total | 45 362 | 36 246 | -20,10% |
+| Cumulative memory | 130,44MiB | 142,82MiB | +9,49% |
+| Peak memory | 147,44KiB | 147,44KiB | 0% |
+
+> **Intel VTune Profiler**
+
+| Function | CPU time | CPU time |
+| :--- | :--- | :--- |
+| `heap_down` | 1,279s | 40,3% |
+| `merge` | 0,644s | 20,3% |
+| `bellows_pull_runs` | 0,351s | 11,1% |
+| `heap_merge` | 0,246s | 7,8% |
+| `heap_before` | 0,216s | 6,8% |
+
+# Fourth set (continues...)
+
+29. `bellows_pull_singles` and `bellows_pull_runs`: favoring the smallest fold
+  - as expected, no performance increases but the opposite
+    - interestingily, though, few unique lists took a mind boggling hit with a +438,08% increase(!)
+  - **definitely not kept**
+
+30. `bellows_pull_singles` and `bellows_pull_runs`: fit check for folds in reverse order
+  - pretty much the same kind of results than with #29 (+334,85% for few unique lists)
+  - **no, no, no**
+
+31. `bellows_pull_singles` and `bellows_pull_runs`: fit check for folds in alternating order
+  - same, and once again a huge increase for few uniques
+    - would like to investigate further why such a dramatic increase for few unique lists...
+  - **noup**
+
+32. `bellows_pull_singles` and `bellows_pull_runs`: fit check for folds in random order
+  - based on three previous tests, no reason to even test this one
+  - **skipped**
+
+33. `bellows_pull_runs`: always placing monotonic runs (with the length of at least _X_) in new fold
+  - interesting findings for random and duplicates lists
+  - but as a general improvement yielded no benefits whatsoever
+  - **not kept**
+
+34. `bellows_pull_singles` and `bellows_pull_runs`: simplifying fit-checks in if conditions
+  - branchless comparison added to both _single and _runs functions
+    - improvement in performance on average
+    - however, mixed runs and few uniques took a small hit
+      - tested individually and branchless comparison in _runs function only was the best that didnt impact mixed runs as much and few uniques was pretty much the same than before
+  - performance improved, approved
+
+36. `bellows_push` (for duplicates): if list consists of single values only, move it to its own list/similar data structure
+  - no improvement here, for neither direction
+  - **not kept**
+
+37. `bellows_pull_runs`: run lengths for duplicates and random are way smaller than initially expected with a fold limit of 6; if _X_ amount of 6 (MAX_FOLDS) folds are _Y_ or less in length, do extension (up to _Z_) into insertion sort (similarly to timsort)
+  - multiple different values for new threshold values were tested and profiled
+  - total time improved significately (-12,84%)
+    - also random and duplicates lists (result with 1mil elements): -13,78% and 14,99%, respectively
+    - as well as cumulative memory, -36,24%, bringing it to way below 100MiB (91,07MiB to be exact)
+
+39. `heap merge`: try different alternatives, such as losert tree, balanced pairwise merge (again), huffman merge
+- loser tree
+  - for smaller lists a huge win (perf)
+  - for larger lists decent loss (perf)
+  - memory usage skyrocketed though (+120%)
+- balanced pairwise merge
+  - 32 and 64 improved small list performance, no affect on larger lists or memory
+- huffman merge
+  - slightly less performative than bpm but a lot more cumulative memory usage
+- and the judgement is, that balanced pairwise merge will be taken into use
+  - 1k lists: -11,13% (others within error marginal)
+  - no difference in memory usage
+
+38. lite version: with everything known from profiling and optimizing standard version, take a look at the lite version
+  a. handling monotonic runs instead of single elements
+    - improved, keeping
+  b. extending runs with insertion sort (#37)
+    - improved, keeping
+  c. optimizing merge loop
+    - no improvement
+  d. fold suitability check optimization
+    - small improvement, keeping
+  e. fold buffer structure optimization
+    - huge memory improvement with the cost of a tiny speed decrease (still within error marginal, though)
+  f. revisit LITE_MAX_FOLDS
+    - 2 and 4 were the best values, with 4 being slightly better with stack memory management
+
+35. new set of benchmarks for different `define` macro values
+  - basically earlier fine-tuning with the macros were already ok
+  - some minor changes for possibly better results were made, but nothing major
