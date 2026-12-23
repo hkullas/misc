@@ -5,6 +5,7 @@
  * SPDX-License-Identifier: MIT
  */
 
+/* ===== BUILD & TEST ================================================== */
 /*
 gcc -std=c17 -O3 -g -fstack-usage -shared -o accordion.dll accordion.c
 gcc -std=c17 -O3 -g -shared -o introsort.dll introsort.c
@@ -27,6 +28,11 @@ py .\test.py 10000 1000 3
 
 /* ===== MACROS ================================================== */
 
+// Lite Plus / Based on THE original Python implementation.
+#define FORCE_LITE_PLUS false
+#define LITE_PLUS_STARTING_CAPACITY 128U
+
+// Standard
 #define MAX_FOLDS 6U
 #define MAX_HEAP_SIZE 256U
 #define SAMPLE_SIZE 128U
@@ -45,6 +51,7 @@ py .\test.py 10000 1000 3
 
 #define PAIRWISE_MAX_FOLDS 32U
 
+// Lite
 #define LITE_MAX_LIST_SIZE 256U
 #define LITE_MAX_FOLDS 4U
 
@@ -55,78 +62,127 @@ py .\test.py 10000 1000 3
 
 /* ===== TYPEDEFS ================================================== */
 
-// A single fold in an accordion.
+// Represents a monotonic fold with dynamically managed or borrowed storage.
 typedef struct fold {
-    size_t length; // Elements count
-    size_t capacity; // How many elements it can hold
-    int last; // Last element in cache
-    int *values; // Pointer to the elements it holds
-    bool borrowed; // Own allocated buffer
+    size_t length;
+    size_t capacity;
+    int last;
+    int *values;
+    bool borrowed;
 } fold_t;
 
-// A collection of folds after each full bellows pull.
+// Holds compressed folds and their shared storage.
 typedef struct fold_list {
-    fold_t *values; // Pointer to the folds it holds
-    size_t length; // Folds count
-    size_t capacity; // How many folds it can hold
+    fold_t *values;
+    size_t length;
+    size_t capacity;
     int *storage;
     size_t storage_length;
     size_t storage_capacity;
 } fold_list_t;
 
-// One node in heap used in k-way merge
+// Represents a heap node used during k-way merging.
 typedef struct heap_node {
-    size_t fold; // Fold id
-    size_t index; // Element in that fold
-    int value; // Cached value
+    size_t fold;
+    size_t index;
+    int value;
 } heap_node_t;
 
-// Same as fold_t, but for Lite version with fixed size.
+// Represents a monotonic fold using preallocated storage in the Lite version.
 typedef struct lite_fold {
     size_t length;
     int last;
     int *values;
 } lite_fold_t;
 
+// Represents a Lite Plus fold with reusable, dynamically sized storage.
+typedef struct lite_plus_fold {
+    lite_fold_t fold;
+    size_t capacity;
+} lite_plus_fold_t;
+
+// Defines the function signature for standard merge strategies.
 typedef int (*merge_func_t)(fold_t *, fold_t *, fold_t *, bool);
 
 
-/* ===== FUNCTION PROTOTYPES ================================================== */
+/* ===== PRIVATE FUNCTION PROTOTYPES ================================================== */
 
-static int standard_accordion_sort(int *array, size_t length, bool reverse);
-static int lite_accordion_sort(int *array, size_t length, bool reverse);
+// Lite Plus
+static int accordion_sort_lite_plus(int *array, size_t length, bool reverse);
+static int lite_plus_bellows_pull(int *array, size_t length, lite_plus_fold_t *accordion, size_t *accordion_count, lite_fold_t *compressed, size_t *compressed_count, size_t *compressed_offset, bool reverse, int *storage);
+static void lite_plus_bellows_compress(int *array, lite_plus_fold_t *accordion, size_t *accordion_count, lite_fold_t *compressed, size_t *compressed_count, size_t *compressed_offset, bool reverse, int *storage);
+static void lite_plus_bellows_finalize(int *array, lite_plus_fold_t *accordion, size_t accordion_count, lite_fold_t *compressed, size_t compressed_count, size_t compressed_offset, bool reverse, int *storage);
+static size_t lite_plus_bellows_push(lite_fold_t *folds, size_t fold_count, int *target, bool reverse, int *storage);
+static int lite_plus_fold_append(lite_plus_fold_t *fold, int value, size_t max_capacity);
 
-static int bellows_pull_singles(const int *array, size_t length, fold_t *accordion, size_t *count, fold_list_t *compressed, bool reverse, merge_func_t merge_function, fold_t *working);
+// Standard Accordion
+static int accordion_sort_standard(int *array, size_t length, bool reverse);
+static int bellows_finalize(fold_t *accordion, size_t *count, fold_list_t *compressed, fold_t *result, bool reverse, bool ordered, merge_func_t merge_function, fold_t *working);
+static void bellows_release(fold_t *accordion, fold_t *working, fold_list_t *compressed, fold_t *result);
+static bool analyze_order(const int *array, bool *use_singles);
+
+// Standard Bellows
 static int bellows_pull_runs(const int *array, size_t length, fold_t *accordion, size_t *count, fold_list_t *compressed, bool reverse, merge_func_t merge_function, fold_t *working);
+static bool should_extend_run(const fold_t *accordion, size_t count, size_t run_length);
+static int bellows_pull_extended_run(const int *values, size_t length, fold_t *accordion, size_t *count, fold_list_t *compressed, bool reverse, merge_func_t merge_function, fold_t *working);
+static int bellows_pull_run(const int *values, size_t length, fold_t *accordion, size_t *count, fold_list_t *compressed, bool reverse, merge_func_t merge_function, fold_t *working);
+static int bellows_pull_singles(const int *array, size_t length, fold_t *accordion, size_t *count, fold_list_t *compressed, bool reverse, merge_func_t merge_function, fold_t *working);
 static int bellows_push(fold_t *folds, size_t count, fold_t *result, bool reverse, merge_func_t merge_function);
+static int bellows_compress(fold_t *accordion, size_t *count, fold_list_t *compressed, bool reverse, merge_func_t merge_function, fold_t *working);
+static int bellows_merge_round(fold_t *source, fold_t *destination, size_t *count, bool reverse, merge_func_t merge_function);
 
-static int fold_append_single(fold_t *fold, int value);
-static int fold_append(fold_t *fold, const int *values, size_t count);
-static int fold_into_collection(fold_list_t *list, fold_t *fold);
-
-static int compress(fold_t *accordion, size_t *count, fold_list_t *compressed, bool reverse, merge_func_t merge_function, fold_t *working);
-
-static int merge(fold_t *left, fold_t *right, fold_t *result, bool reverse, bool galloping);
-static int merge_galloping(fold_t *left, fold_t *right, fold_t *result, bool reverse);
-static size_t gallop(const int *values, size_t start, size_t size, int target, bool inclusive, bool reverse);
+// Standard Merging
 static int merge_regular(fold_t *left, fold_t *right, fold_t *result, bool reverse);
-static int k_way_merge(fold_t *folds, size_t count, fold_t *result, bool reverse);
-static int pairwise_merge(fold_t *folds, size_t count, fold_t *result, bool reverse);
-static int heap_merge(fold_t *folds, size_t count, fold_t *result, bool reverse);
-static void heap_down(heap_node_t *heap, size_t count, size_t i, bool reverse);
+static int merge_galloping(fold_t *left, fold_t *right, fold_t *result, bool reverse);
+static int merge_two_folds(fold_t *left, fold_t *right, fold_t *result, bool reverse, bool galloping);
+static void merge_regular_values(const fold_t *left, const fold_t *right, fold_t *result, size_t *left_index, size_t *right_index, bool reverse);
+static void merge_galloping_values(const fold_t *left, const fold_t *right, fold_t *result, size_t *left_index, size_t *right_index, bool reverse);
+static size_t gallop(const int *values, size_t start, size_t size, int target, bool inclusive, bool reverse);
+static int merge_multiple_folds(fold_t *folds, size_t count, fold_t *result, bool reverse);
+static int merge_pairwise(fold_t *folds, size_t count, fold_t *result, bool reverse);
+static int merge_heap(fold_t *folds, size_t count, fold_t *result, bool reverse);
+static void heap_sift_down(heap_node_t *heap, size_t count, size_t i, bool reverse);
 static bool heap_before(heap_node_t a, heap_node_t b, bool reverse);
 
-static bool detect_order(const int *array, bool *use_singles);
-static void normalize(fold_t *fold, bool reverse);
-static bool matches(int value, int target, bool inclusive, bool reverse);
+// Standard Fold Management
+static int fold_reserve_exact(fold_t *fold, size_t capacity);
+static int fold_append(fold_t *fold, const int *values, size_t count);
+static int fold_append_single(fold_t *fold, int value);
+static int fold_list_append(fold_list_t *list, fold_t *fold);
+static int fold_list_reserve_storage(fold_list_t *list);
+static void fold_normalize(fold_t *fold, bool reverse);
 static void fold_clear(fold_t *fold);
 static void fold_free(fold_t *fold);
 
-static void lite_merge_folds(lite_fold_t *folds, size_t fold_count, lite_fold_t *result, bool reverse, int *output);
+// Lite Accordion
+static int accordion_sort_lite(int *array, size_t length, bool reverse);
+
+// Lite Bellows
+static void lite_bellows_pull(const int *array, size_t length, size_t start, lite_fold_t *accordion, size_t *accordion_count, lite_fold_t *compressed, size_t *compressed_count, int *compressed_storage, size_t *compressed_offset, bool reverse);
+static bool lite_should_extend_run(const lite_fold_t *accordion, size_t count, size_t run_length);
+static void lite_bellows_compress(lite_fold_t *accordion, size_t *accordion_count, lite_fold_t *compressed, size_t *compressed_count, int *compressed_storage, size_t *compressed_offset, bool reverse);
+static void lite_bellows_finalize(int *array, lite_fold_t *accordion, size_t accordion_count, lite_fold_t *compressed, size_t compressed_count, int *compressed_storage, size_t compressed_offset, bool reverse);
+static void lite_bellows_push(lite_fold_t *folds, size_t fold_count, lite_fold_t *result, bool reverse, int *output);
+
+// Lite Merging
+static void lite_merge_two_folds(const lite_fold_t *left, const lite_fold_t *right, lite_fold_t *result, bool reverse);
+
+// Lite Fold Management
+static void lite_fold_append(lite_fold_t *fold, const int *values, size_t count);
+static void lite_fold_normalize(lite_fold_t *fold, bool reverse);
+
+// Shared Utilities
+static bool matches(int value, int target, bool inclusive, bool reverse);
+static size_t find_run_end(const int *array, size_t start, size_t length);
+static void reverse_array(int *array, size_t length);
+static void insertion_sort(int *array, size_t length, bool reverse);
+static bool fold_accepts_run(int fold_first, int fold_last, int run_first, bool ascending, bool descending);
 
 
-/* ===== MAIN FUNCTIONS ================================================== */
+/* ===== PUBLIC FUNCTIONS ================================================== */
 
+// Selects the appropriate Accordion version based on configuration and input length.
+// Returns 0 on success or -1 on failure.
 int accordion_sort(int *array, size_t length, bool reverse) {
     if (array == NULL) {
         return -1;
@@ -135,69 +191,246 @@ int accordion_sort(int *array, size_t length, bool reverse) {
     if (length <= 1) {
         return 0;
     }
+    else if (FORCE_LITE_PLUS) {
+        return accordion_sort_lite_plus(array, length, reverse);
+    }
     else if (length <= LITE_MAX_LIST_SIZE) {
-        return lite_accordion_sort(array, length, reverse);
+        return accordion_sort_lite(array, length, reverse);
     }
 
-    return standard_accordion_sort(array, length, reverse);
+    return accordion_sort_standard(array, length, reverse);
 }
 
-// Main function for the standard version of accordion sort.
-static int standard_accordion_sort(int *array, size_t length, bool reverse) {
-    if (!array || length > SIZE_MAX / sizeof(int)) {
+
+/* ===== PRIVATE FUNCTIONS ================================================== */
+
+// LITE PLUS / PYTHON ORIGINAL
+
+// Sorts arrays using the original element-by-element Accordion algorithm.
+// Returns 0 on success or -1 on allocation failure.
+static int accordion_sort_lite_plus(int *array, size_t length, bool reverse) {
+    if (length > SIZE_MAX / sizeof(int) / LITE_MAX_FOLDS) {
         return -1;
     }
-    else if (length <= 1) {
-        return 0;
-    }
-    else if (length < SAMPLE_SIZE) {
+
+    size_t compressed_capacity = (length - 1) / (2 * LITE_MAX_FOLDS) + 1;
+
+    if (compressed_capacity > SIZE_MAX / sizeof(lite_fold_t)) {
         return -1;
     }
 
-    size_t end = 1;
+    lite_fold_t *compressed = MEM_MALLOC(compressed_capacity * sizeof(lite_fold_t));
+    int *storage = MEM_MALLOC(length * sizeof(int));
 
-    while (end < length && array[end] == array[0]) {
-        end++;
+    if (!compressed || !storage) {
+        MEM_FREE(compressed);
+        MEM_FREE(storage);
+        return -1;
     }
 
-    if (end == length) {
-        return 0;
+    lite_plus_fold_t accordion[LITE_MAX_FOLDS] = {0};
+    size_t accordion_count = 0;
+    size_t compressed_count = 0;
+    size_t compressed_offset = 0;
+
+    int status = lite_plus_bellows_pull(array, length, accordion, &accordion_count, compressed, &compressed_count, &compressed_offset, reverse, storage);
+
+    if (status == 0) {
+        lite_plus_bellows_finalize(array, accordion, accordion_count, compressed, compressed_count, compressed_offset, reverse, storage);
     }
 
-    bool ascending = array[end] > array[0];
-    end++;
-
-    if (ascending) {
-        while (end < length && array[end] >= array[end - 1]) {
-            end++;
-        }
-    }
-    else {
-        while (end < length && array[end] <= array[end - 1]) {
-            end++;
-        }
+    for (size_t i = 0; i < LITE_MAX_FOLDS; i++) {
+        MEM_FREE(accordion[i].fold.values);
     }
 
-    if (end == length) {
-        if (ascending == reverse) {
-            for (size_t i = 0; i < length / 2; i++) {
-                int temp = array[i];
-                array[i] = array[length - 1 - i];
-                array[length - 1 - i] = temp;
+    MEM_FREE(compressed);
+    MEM_FREE(storage);
+
+    return status;
+}
+
+// Distributes individual elements into monotonic folds from oldest to newest.
+// Compresses the active folds whenever a new fold would exceed the fold limit.
+static int lite_plus_bellows_pull(int *array, size_t length, lite_plus_fold_t *accordion, size_t *accordion_count, lite_fold_t *compressed, size_t *compressed_count, size_t *compressed_offset, bool reverse, int *storage) {
+    for (size_t i = 0; i < length; i++) {
+        int value = array[i];
+        bool appended = false;
+
+        for (size_t j = 0; j < *accordion_count; j++) {
+            lite_fold_t *fold = &accordion[j].fold;
+
+            int first = fold->values[0];
+            int last = fold->last;
+
+            if (fold->length <= 1 || first == last || value == last || (first < last && value > last) || (first > last && value < last)) {
+                if (lite_plus_fold_append(&accordion[j], value, length)) {
+                    return -1;
+                }
+
+                appended = true;
+                break;
             }
+        }
+
+        if (appended) {
+            continue;
+        }
+
+        if (*accordion_count == LITE_MAX_FOLDS) {
+            lite_plus_bellows_compress(array, accordion, accordion_count, compressed, compressed_count, compressed_offset, reverse, storage);
+        }
+
+        lite_plus_fold_t *fold = &accordion[*accordion_count];
+        fold->fold.length = 0;
+
+        if (lite_plus_fold_append(fold, value, length)) {
+            return -1;
+        }
+
+        (*accordion_count)++;
+    }
+
+    return 0;
+}
+
+// Compresses the active folds into a single fold and resets the active fold count.
+static void lite_plus_bellows_compress(int *array, lite_plus_fold_t *accordion, size_t *accordion_count, lite_fold_t *compressed, size_t *compressed_count, size_t *compressed_offset, bool reverse, int *storage) {
+    lite_fold_t *fold = &compressed[*compressed_count];
+
+    fold->values = array + *compressed_offset;
+
+    lite_fold_t folds[LITE_MAX_FOLDS];
+
+    for (size_t i = 0; i < *accordion_count; i++) {
+        folds[i] = accordion[i].fold;
+    }
+
+    fold->length = lite_plus_bellows_push(folds, *accordion_count, fold->values, reverse, storage);
+
+    *compressed_offset += fold->length;
+    (*compressed_count)++;
+
+    *accordion_count = 0;
+}
+
+// Merges the remaining active and compressed folds into the original array.
+static void lite_plus_bellows_finalize(int *array, lite_plus_fold_t *accordion, size_t accordion_count, lite_fold_t *compressed, size_t compressed_count, size_t compressed_offset, bool reverse, int *storage) {
+    if (compressed_count > 0) {
+        lite_plus_bellows_compress(array, accordion, &accordion_count, compressed, &compressed_count, &compressed_offset, reverse, storage);
+        (void)lite_plus_bellows_push(compressed, compressed_count, array, reverse, storage);
+        return;
+    }
+
+    lite_fold_t folds[LITE_MAX_FOLDS];
+
+    for (size_t i = 0; i < accordion_count; i++) {
+        folds[i] = accordion[i].fold;
+    }
+
+    (void)lite_plus_bellows_push(folds, accordion_count, array, reverse, storage);
+}
+
+// Combines folds through successive pairwise merge rounds using reusable storage.
+// Updates fold metadata in place and returns the total merged length.
+static size_t lite_plus_bellows_push(lite_fold_t *folds, size_t fold_count, int *target, bool reverse, int *storage) {
+    for (size_t i = 0; i < fold_count; i++) {
+        lite_fold_normalize(&folds[i], reverse);
+    }
+
+    size_t current = 0;
+
+    while (fold_count > 1) {
+        size_t offset = 0;
+        int *buffer = (current == 0 ? storage : target);
+
+        for (size_t i = 0; i < fold_count - 1; i += 2) {
+            lite_fold_t left = folds[i];
+            lite_fold_t right = folds[i + 1];
+            lite_fold_t *result_fold = &folds[i / 2];
+
+            result_fold->values = buffer + offset;
+            offset += left.length + right.length;
+
+            lite_merge_two_folds(&left, &right, result_fold, reverse);
+        }
+
+        if (fold_count & 1) {
+            lite_fold_t *src = &folds[fold_count - 1];
+            lite_fold_t *dst = &folds[fold_count / 2];
+
+            dst->length = src->length;
+            dst->values = buffer + offset;
+
+            memcpy(dst->values, src->values, src->length * sizeof(int));
+        }
+
+        fold_count = (fold_count + 1) / 2;
+        current ^= 1U;
+    }
+
+    if (folds[0].values != target) {
+        memcpy(target, folds[0].values, folds[0].length * sizeof(int));
+    }
+
+    return folds[0].length;
+}
+
+// Appends an element to a Lite Plus fold, growing its storage when necessary.
+// Returns 0 on success or -1 on allocation failure.
+static int lite_plus_fold_append(lite_plus_fold_t *fold, int value, size_t max_capacity) {
+    if (fold->fold.length == fold->capacity) {
+        if (fold->capacity > SIZE_MAX / sizeof(int) / 2) {
+            return -1;
+        }
+
+        size_t capacity = (fold->capacity ? fold->capacity * 2 : LITE_PLUS_STARTING_CAPACITY);
+
+        if (capacity > max_capacity) {
+            capacity = max_capacity;
+        }
+
+        int *values = MEM_REALLOC(fold->fold.values, capacity * sizeof(int));
+
+        if (!values) {
+            return -1;
+        }
+
+        fold->fold.values = values;
+        fold->capacity = capacity;
+    }
+
+    fold->fold.values[fold->fold.length] = value;
+    fold->fold.length++;
+    fold->fold.last = value;
+
+    return 0;
+}
+
+// STANDARD ACCORDION
+
+// Sorts the array using dynamically managed folds and adaptive merge strategies.
+static int accordion_sort_standard(int *array, size_t length, bool reverse) {
+    if (length > SIZE_MAX / sizeof(int)) {
+        return -1;
+    }
+
+    size_t end = find_run_end(array, 0, length);
+
+    if (end == length) {
+        if (reverse ? (array[0] < array[length - 1]) : (array[0] > array[length - 1])) {
+            reverse_array(array, length);
         }
 
         return 0;
     }
 
     fold_t accordion[MAX_FOLDS] = {0};
-    size_t count = 0;
-    fold_list_t compressed = {0};
-    bool use_singles = false;
-    bool ordered = detect_order(array, &use_singles);
-    merge_func_t merge_function;
-    int status;
     fold_t working[MAX_FOLDS] = {0};
+    fold_list_t compressed = {0};
+    size_t count = 0;
+    bool use_singles = false;
+    bool ordered = analyze_order(array, &use_singles);
+    merge_func_t merge_function = (ordered ? merge_galloping : merge_regular);
 
     fold_t result = {
         .capacity = length,
@@ -206,378 +439,126 @@ static int standard_accordion_sort(int *array, size_t length, bool reverse) {
     };
 
     compressed.storage_capacity = length;
-    merge_function = ordered ? merge_galloping : merge_regular;
+
+    int status;
 
     if (use_singles) {
         status = bellows_pull_singles(array, length, accordion, &count, &compressed, reverse, merge_function, working);
-    } else {
+    }
+    else {
         status = bellows_pull_runs(array, length, accordion, &count, &compressed, reverse, merge_function, working);
     }
 
-    if (status) {
-        goto cleanup;
+    if (!status) {
+        status = bellows_finalize(accordion, &count, &compressed, &result, reverse, ordered, merge_function, working);
     }
 
-    if (compressed.length) {
-        if (compress(accordion, &count, &compressed, reverse, merge_function, working)) {
-            status = -1;
-            goto cleanup;
+    bellows_release(accordion, working, &compressed, &result);
+
+    return status;
+}
+
+// Combines the remaining folds using the merge strategy selected for the input.
+static int bellows_finalize(fold_t *accordion, size_t *count, fold_list_t *compressed, fold_t *result, bool reverse, bool ordered, merge_func_t merge_function, fold_t *working) {
+    if (compressed->length) {
+        if (bellows_compress(accordion, count, compressed, reverse, merge_function, working)) {
+            return -1;
         }
 
         if (ordered) {
-            status = bellows_push(compressed.values, compressed.length, &result, reverse, merge_function);
-        } else {
-            status = k_way_merge(compressed.values, compressed.length, &result, reverse);
+            return bellows_push(compressed->values, compressed->length, result, reverse, merge_function);
         }
-    }
-    else {
-        status = bellows_push(accordion, count, &result, reverse, merge_function);
+
+        return merge_multiple_folds(compressed->values, compressed->length, result, reverse);
     }
 
-cleanup:
+    return bellows_push(accordion, *count, result, reverse, merge_function);
+}
+
+// Releases all resources associated with the Standard accordion.
+static void bellows_release(fold_t *accordion, fold_t *working, fold_list_t *compressed, fold_t *result) {
     for (size_t i = 0; i < MAX_FOLDS; i++) {
         fold_free(&accordion[i]);
         fold_free(&working[i]);
     }
 
-    for (size_t i = 0; i < compressed.length; i++) {
-        fold_free(&compressed.values[i]);
+    for (size_t i = 0; i < compressed->length; i++) {
+        fold_free(&compressed->values[i]);
     }
 
-    MEM_FREE(compressed.values);
-    MEM_FREE(compressed.storage);
-    fold_free(&result);
-
-    return status;
+    MEM_FREE(compressed->values);
+    MEM_FREE(compressed->storage);
+    fold_free(result);
 }
 
-static int lite_accordion_sort(int *array, size_t length, bool reverse) {
-    int first = array[0];
-    size_t end = 1;
+// Analyzes a sample of the input to determine its ordering and select the appropriate pulling strategy.
+static bool analyze_order(const int *array, bool *use_singles) {
+    size_t changes = 0;
+    int direction = 0;
+    int unique_values[SINGLES_MAX_UNIQUE];
+    size_t unique = 0;
 
-    while (end < length && array[end] == first) {
-        end++;
-    }
+    for (size_t i = 0; i < SAMPLE_SIZE; i++) {
+        if (unique <= SINGLES_MAX_UNIQUE) {
+            size_t j = 0;
 
-    if (end < length) {
-        if (array[end] > first) {
-            end++;
-            while (end < length && array[end] >= array[end - 1]) {
-                end++;
-            }
-        }
-        else {
-            end++;
-            while (end < length && array[end] <= array[end - 1]) {
-                end ++;
-            }
-        }
-    }
-
-    if (end == length) {
-        if (reverse ? (first < array[length - 1]) : (first > array[length - 1])) {
-            for (size_t i = 0; i < length / 2; i++) {
-                int temp = array[i];
-                array[i] = array[length - 1 - i];
-                array[length - 1 - i] = temp;
-            }
-        }
-
-        return 0;
-    }
-
-    int accordion_storage[LITE_MAX_FOLDS][LITE_MAX_LIST_SIZE];
-    lite_fold_t accordion[LITE_MAX_FOLDS];
-    size_t accordion_count = 1;
-
-    for (size_t i = 0; i < LITE_MAX_FOLDS; i++) {
-        accordion[i].values = accordion_storage[i];
-    }
-
-    int compressed_storage[LITE_MAX_LIST_SIZE];
-    lite_fold_t compressed[(LITE_MAX_LIST_SIZE + LITE_MAX_FOLDS - 1) / LITE_MAX_FOLDS];
-    size_t compressed_count = 0;
-    size_t compressed_offset = 0;
-
-    memcpy(accordion[0].values, array, end * sizeof(int));
-
-    accordion[0].length = end;
-    accordion[0].last = array[end - 1];
-
-    for (size_t start = end; start < length;) {
-        size_t stop = start + 1;
-        int first = array[start];
-
-        while (stop < length && array[stop] == first) {
-            stop++;
-        }
-
-        if (stop < length) {
-            bool ascending = array[stop++] > first;
-
-            if (ascending) {
-                while (stop < length && array[stop] >= array[stop - 1]) {
-                    stop++;
-                }
-            }
-            else {
-                while (stop < length && array[stop] <= array[stop - 1]) {
-                    stop++;
-                }
-            }
-        }
-
-        if (accordion_count >= LITE_EXTEND_MIN_FOLDS &&
-            stop - start < LITE_EXTEND_RUN_LENGTH) {
-
-            size_t small_folds = 0;
-
-            for (size_t j = 0; j < accordion_count; j++) {
-                if (accordion[j].length <= LITE_EXTEND_MAX_FOLD_LENGTH) {
-                    small_folds++;
-                }
+            while (j < unique && unique_values[j] != array[i]) {
+                j++;
             }
 
-            if (small_folds >= LITE_EXTEND_MIN_FOLDS) {
-                size_t remaining = length - start;
-                size_t extended = remaining < LITE_EXTEND_RUN_LENGTH
-                    ? remaining : LITE_EXTEND_RUN_LENGTH;
-
-                if (accordion_count == LITE_MAX_FOLDS) {
-                    compressed[compressed_count].values =
-                        compressed_storage + compressed_offset;
-
-                    lite_merge_folds(accordion, accordion_count,
-                                     &compressed[compressed_count], reverse, NULL);
-
-                    compressed_offset += compressed[compressed_count].length;
-                    compressed_count++;
-                    accordion_count = 0;
+            if (j == unique) {
+                if (unique < SINGLES_MAX_UNIQUE) {
+                    unique_values[unique] = array[i];
                 }
 
-                lite_fold_t *fold = &accordion[accordion_count++];
-
-                memcpy(fold->values, array + start, extended * sizeof(int));
-
-                for (size_t j = 1; j < extended; j++) {
-                    int value = fold->values[j];
-                    size_t k = j;
-
-                    while (k > 0 && matches(value, fold->values[k - 1], false, reverse)) {
-                        fold->values[k] = fold->values[k - 1];
-                        k--;
-                    }
-
-                    fold->values[k] = value;
-                }
-
-                fold->length = extended;
-                fold->last = fold->values[extended - 1];
-
-                start += extended;
-                continue;
+                unique++;
             }
         }
 
-        int last = array[stop - 1];
-        size_t run_length = stop - start;
-        bool ascending = first <= last;
-        bool descending = first >= last;
-        bool appended = false;
-
-        for (size_t j = 0; j < accordion_count; j++) {
-            lite_fold_t *fold = &accordion[j];
-            int fold_first = fold->values[0];
-            int fold_last = fold->last;
-
-            if ((ascending & (fold_last <= first) & (fold_first <= fold_last)) |
-                (descending & (fold_last >= first) & (fold_first >= fold_last))) {
-                memcpy(fold->values + fold->length,
-                       array + start, run_length * sizeof(int));
-
-                fold->length += run_length;
-                fold->last = last;
-                appended = true;
-                break;
-            }
+        if (i == 0) {
+            continue;
         }
 
-        if (!appended) {
-            if (accordion_count == LITE_MAX_FOLDS) {
-                compressed[compressed_count].values =
-                    compressed_storage + compressed_offset;
+        int current = (array[i] > array[i - 1]) - (array[i] < array[i - 1]);
 
-                lite_merge_folds(accordion, accordion_count,
-                                 &compressed[compressed_count], reverse, NULL);
-
-                compressed_offset += compressed[compressed_count].length;
-                compressed_count++;
-                accordion_count = 0;
-            }
-
-            lite_fold_t *fold = &accordion[accordion_count++];
-            memcpy(fold->values, array + start, run_length * sizeof(int));
-            fold->length = run_length;
-            fold->last = last;
+        if (!current) {
+            continue;
         }
 
-        start = stop;
+        if (direction && direction != current) {
+            changes++;
+        }
+
+        direction = current;
     }
 
-    if (compressed_count > 0) {
-        compressed[compressed_count].values =
-            compressed_storage + compressed_offset;
+    *use_singles = unique <= SINGLES_MAX_UNIQUE || (changes >= SINGLES_MIN_CHANGES && changes <= SINGLES_MAX_CHANGES);
 
-        lite_merge_folds(accordion, accordion_count,
-                         &compressed[compressed_count], reverse, NULL);
-
-        compressed_offset += compressed[compressed_count].length;
-        compressed_count++;
-
-        lite_merge_folds(compressed, compressed_count, NULL, reverse, array);
-    }
-    else {
-        lite_merge_folds(accordion, accordion_count, NULL, reverse, array);
-    }
-
-    return 0;
+    return changes <= SAMPLE_SIZE * ORDER_PERCENT / 100;
 }
 
+// STANDARD BELLOWS
 
-/* ===== STANDARD HELPERS ================================================== */
-
-// Each element from the array is pulled into the fold in the accordion based on "first fit" principle.
-static int bellows_pull_singles(const int *array, size_t length, fold_t *accordion, size_t *count, fold_list_t *compressed, bool reverse, merge_func_t merge_function, fold_t *working) {
-    for (size_t i = 0; i < length; i++) {
-        int value = array[i];
-        bool appended = false;
-
-        for (size_t j = 0; j < *count; j++) {
-            fold_t *f = &accordion[j];
-            int first = f->values[0];
-            int last = f->last;
-
-            if (first == last || (first < last ? value >= last : value <= last)) {
-                if (fold_append_single(f, value)) {
-                    return -1;
-                }
-
-                appended = true;
-                break;
-            }
-        }
-
-        if (!appended) {
-            if (*count == MAX_FOLDS && compress(accordion, count, compressed, reverse, merge_function, working)) {
-                return -1;
-            }
-
-            if (fold_append_single(&accordion[(*count)++], value)) {
-                return -1;
-            }
-        }
-    }
-
-    return 0;
-}
-
-// Identify monotonic runs in the array and pull them into folds in the accordion.
+// Identifies monotonic runs and pulls them into the accordion.
+// Extends short runs when the accordion contains enough small folds.
 static int bellows_pull_runs(const int *array, size_t length, fold_t *accordion, size_t *count, fold_list_t *compressed, bool reverse, merge_func_t merge_function, fold_t *working) {
     for (size_t start = 0; start < length;) {
-        size_t end = start + 1;
-        int first = array[start];
+        size_t end = find_run_end(array, start, length);
 
-        while (end < length && array[end] == first) {
-            end++;
-        }
+        if (should_extend_run(accordion, *count, end - start)) {
+            size_t remaining = length - start;
+            size_t extended = (remaining < EXTEND_RUN_LENGTH ? remaining : EXTEND_RUN_LENGTH);
 
-        if (end < length) {
-            bool ascending = array[end++] > first;
-
-            if (ascending) {
-                while (end < length && array[end] >= array[end - 1]) {
-                    end++;
-                }
-            }
-            else {
-                while (end < length && array[end] <= array[end - 1]) {
-                    end++;
-                }
-            }
-        }
-
-        if (*count >= EXTEND_MIN_FOLDS && end - start < EXTEND_RUN_LENGTH) {
-            size_t small_folds = 0;
-
-            for (size_t i = 0; i < *count; i++) {
-                if (accordion[i].length <= EXTEND_MAX_FOLD_LENGTH) {
-                    small_folds++;
-                }
-            }
-
-            if (small_folds >= EXTEND_MIN_FOLDS) {
-                size_t remaining = length - start;
-                size_t extended = remaining < EXTEND_RUN_LENGTH
-                    ? remaining : EXTEND_RUN_LENGTH;
-
-                int buffer[EXTEND_RUN_LENGTH];
-
-                memcpy(buffer, array + start, extended * sizeof(int));
-
-                // Insertion sort.
-                for (size_t i = 1; i < extended; i++) {
-                    int value = buffer[i];
-                    size_t j = i;
-
-                    while (j > 0 && matches(value, buffer[j - 1], false, reverse)) {
-                        buffer[j] = buffer[j - 1];
-                        j--;
-                    }
-
-                    buffer[j] = value;
-                }
-
-                if (*count == MAX_FOLDS && compress(accordion, count, compressed, reverse, merge_function, working)) {
-                    return -1;
-                }
-
-                if (fold_append(&accordion[(*count)++], buffer, extended)) {
-                    return -1;
-                }
-
-                start += extended;
-                continue;
-            }
-        }
-
-        int last = array[end - 1];
-        bool ascending = first <= last;
-        bool descending = first >= last;
-        bool appended = false;
-
-        for (size_t i = 0; i < *count; i++) {
-            fold_t *f = &accordion[i];
-            int fold_last = f->last;
-            int fold_first = f->values[0];
-
-            if ((ascending & (fold_last <= first) & (fold_first <= fold_last)) | (descending & (fold_last >= first) & (fold_first >= fold_last))) {
-                if (fold_append(f, array + start, end - start)) {
-                    return -1;
-                }
-
-                appended = true;
-                break;
-            }
-        }
-
-        if (!appended) {
-            if (*count == MAX_FOLDS && compress(accordion, count, compressed, reverse, merge_function, working)) {
+            if (bellows_pull_extended_run(array + start, extended, accordion, count, compressed, reverse, merge_function, working)) {
                 return -1;
             }
 
-            if (fold_append(&accordion[(*count)++], array + start, end - start)) {
-                return -1;
-            }
+            start += extended;
+            continue;
+        }
+
+        if (bellows_pull_run(array + start, end - start, accordion, count, compressed, reverse, merge_function, working)) {
+            return -1;
         }
 
         start = end;
@@ -586,10 +567,107 @@ static int bellows_pull_runs(const int *array, size_t length, fold_t *accordion,
     return 0;
 }
 
-// Merges several folds into a single fold using balanced pairwise merging.
+// Determines whether a short run should be extended based on the number of small folds in the accordion.
+static bool should_extend_run(const fold_t *accordion, size_t count, size_t run_length) {
+    if (count < EXTEND_MIN_FOLDS || run_length >= EXTEND_RUN_LENGTH) {
+        return false;
+    }
+
+    size_t small_folds = 0;
+
+    for (size_t i = 0; i < count; i++) {
+        if (accordion[i].length <= EXTEND_MAX_FOLD_LENGTH) {
+            small_folds++;
+        }
+    }
+
+    return small_folds >= EXTEND_MIN_FOLDS;
+}
+
+// Sorts an extended run using insertion sort and pulls it into a new fold.
+static int bellows_pull_extended_run(const int *values, size_t length, fold_t *accordion, size_t *count, fold_list_t *compressed, bool reverse, merge_func_t merge_function, fold_t *working) {
+    int buffer[EXTEND_RUN_LENGTH];
+
+    memcpy(buffer, values, length * sizeof(int));
+    insertion_sort(buffer, length, reverse);
+
+    if (*count == MAX_FOLDS && bellows_compress(accordion, count, compressed, reverse, merge_function, working)) {
+        return -1;
+    }
+
+    fold_t *fold = &accordion[*count];
+    (*count)++;
+
+    return fold_append(fold, buffer, length);
+}
+
+// Appends a monotonic run to the first compatible fold or creates a new fold.
+static int bellows_pull_run(const int *values, size_t length, fold_t *accordion, size_t *count, fold_list_t *compressed, bool reverse, merge_func_t merge_function, fold_t *working) {
+    int first = values[0];
+    int last = values[length - 1];
+    bool ascending = first <= last;
+    bool descending = first >= last;
+
+    for (size_t i = 0; i < *count; i++) {
+        fold_t *fold = &accordion[i];
+
+        if (fold_accepts_run(fold->values[0], fold->last, first, ascending, descending)) {
+            return fold_append(fold, values, length);
+        }
+    }
+
+    if (*count == MAX_FOLDS && bellows_compress(accordion, count, compressed, reverse, merge_function, working)) {
+        return -1;
+    }
+
+    fold_t *fold = &accordion[*count];
+    (*count)++;
+
+    return fold_append(fold, values, length);
+}
+
+// Pulls individual elements into the first compatible fold or creates a new fold.
+static int bellows_pull_singles(const int *array, size_t length, fold_t *accordion, size_t *count, fold_list_t *compressed, bool reverse, merge_func_t merge_function, fold_t *working) {
+    for (size_t i = 0; i < length; i++) {
+        int value = array[i];
+        bool appended = false;
+
+        for (size_t j = 0; j < *count; j++) {
+            fold_t *fold = &accordion[j];
+            int first = fold->values[0];
+            int last = fold->last;
+
+            if (first == last || (first < last ? value >= last : value <= last)) {
+                if (fold_append_single(fold, value)) {
+                    return -1;
+                }
+
+                appended = true;
+                break;
+            }
+        }
+
+        if (!appended) {
+            if (*count == MAX_FOLDS && bellows_compress(accordion, count, compressed, reverse, merge_function, working)) {
+                return -1;
+            }
+
+            fold_t *fold = &accordion[*count];
+            (*count)++;
+
+            if (fold_append_single(fold, value)) {
+                return -1;
+            }
+        }
+    }
+
+    return 0;
+}
+
+// Combines folds into a single fold using balanced pairwise merging.
 static int bellows_push(fold_t *folds, size_t count, fold_t *result, bool reverse, merge_func_t merge_function) {
     if (count == 1) {
-        normalize(&folds[0], reverse);
+        fold_normalize(&folds[0], reverse);
     }
 
     while (count > 1) {
@@ -610,109 +688,25 @@ static int bellows_push(fold_t *folds, size_t count, fold_t *result, bool revers
             fold_free(&folds[i]);
             fold_free(&folds[i + 1]);
 
-            folds[out++] = merged;
+            folds[out] = merged;
+            out++;
         }
 
         if (count & 1U) {
-            folds[out++] = folds[count - 1];
+            folds[out] = folds[count - 1];
+            out++;
             folds[count - 1] = (fold_t){0};
         }
 
         count = out;
     }
 
-    if (count) {
-        return fold_append(result, folds[0].values, folds[0].length);
-    }
-
-    return 0;
+    return fold_append(result, folds[0].values, folds[0].length);
 }
 
-// Adds just one element at the end of the fold.
-static int fold_append_single(fold_t *fold, int value) {
-    if (fold->length == fold->capacity) {
-        return fold_append(fold, &value, 1);
-    }
-
-    fold->values[fold->length++] = value;
-    fold->last = value;
-
-    return 0;
-}
-
-// Adds one or more elements at the end of the fold, reallocates before if necessary, and updates the metadata accordingly.
-static int fold_append(fold_t *fold, const int *values, size_t count) {
-    if (!count) {
-        return 0;
-    }
-    else if (count > SIZE_MAX / sizeof(int) - fold->length) {
-        return -1;
-    }
-
-    size_t needed = fold->length + count;
-
-    if (needed > fold->capacity) {
-        if (fold->borrowed) {
-            return -1;
-        }
-
-        size_t capacity = fold->capacity ? fold->capacity : STARTING_CAPACITY;
-
-        while (capacity < needed) {
-            if (capacity > SIZE_MAX / sizeof(int) / 2) {
-                capacity = needed;
-                break;
-            }
-
-            capacity *= 2;
-        }
-
-        int *p = MEM_REALLOC(fold->values, capacity * sizeof(int));
-
-        if (!p) {
-            return -1;
-        }
-
-        fold->values = p;
-        fold->capacity = capacity;
-    }
-
-    memcpy(fold->values + fold->length, values, count * sizeof(int));
-
-    fold->length = needed;
-    fold->last = fold->values[needed - 1];
-
-    return 0;
-}
-
-// Adds a fully merged single fold into a collection of folds.
-static int fold_into_collection(fold_list_t *list, fold_t *fold) {
-    if (list->length == list->capacity) {
-        if (list->capacity > SIZE_MAX / sizeof(fold_t) / 2) {
-            return -1;
-        }
-
-        size_t capacity = list->capacity ? list->capacity * 2 : 8;
-        fold_t *p = MEM_REALLOC(list->values, capacity * sizeof(fold_t));
-
-        if (!p) {
-            return -1;
-        }
-
-        list->values = p;
-        list->capacity = capacity;
-    }
-
-    list->values[list->length++] = *fold;
-    *fold = (fold_t){0};
-
-    return 0;
-}
-
-// Compress folds in accordion into a single fold and add it to collection.
-static int compress(fold_t *accordion, size_t *count, fold_list_t *compressed, bool reverse, merge_func_t merge_function, fold_t *working) {
+// Combines active folds into a single compressed fold and resets the accordion for reuse.
+static int bellows_compress(fold_t *accordion, size_t *count, fold_list_t *compressed, bool reverse, merge_func_t merge_function, fold_t *working) {
     fold_t result = {0};
-
     size_t needed = 0;
 
     for (size_t i = 0; i < *count; i++) {
@@ -723,14 +717,8 @@ static int compress(fold_t *accordion, size_t *count, fold_list_t *compressed, b
         return -1;
     }
 
-    if (!compressed->storage) {
-        compressed->storage = MEM_MALLOC(
-            compressed->storage_capacity * sizeof(int)
-        );
-
-        if (!compressed->storage) {
-            return -1;
-        }
+    if (fold_list_reserve_storage(compressed)) {
+        return -1;
     }
 
     result.values = compressed->storage + compressed->storage_length;
@@ -742,29 +730,9 @@ static int compress(fold_t *accordion, size_t *count, fold_list_t *compressed, b
     size_t remaining = *count;
 
     while (remaining > 2) {
-        size_t out = 0;
-
-        for (size_t i = 0; i + 1 < remaining; i += 2) {
-            if (merge_function(&source[i], &source[i + 1], &destination[out], reverse)) {
-                return -1;
-            }
-
-            out++;
+        if (bellows_merge_round(source, destination, &remaining, reverse, merge_function)) {
+            return -1;
         }
-
-        if (remaining & 1U) {
-            fold_t *last = &source[remaining - 1];
-
-            fold_clear(&destination[out]);
-
-            if (fold_append(&destination[out], last->values, last->length)) {
-                return -1;
-            }
-
-            out++;
-        }
-
-        remaining = out;
 
         fold_t *temp = source;
         source = destination;
@@ -777,14 +745,14 @@ static int compress(fold_t *accordion, size_t *count, fold_list_t *compressed, b
         }
     }
     else if (remaining == 1) {
-        normalize(&source[0], reverse);
+        fold_normalize(&source[0], reverse);
 
         if (fold_append(&result, source[0].values, source[0].length)) {
             goto cleanup;
         }
     }
 
-    if (fold_into_collection(compressed, &result)) {
+    if (fold_list_append(compressed, &result)) {
         goto cleanup;
     }
 
@@ -804,116 +772,150 @@ cleanup:
     return -1;
 }
 
-// Merges two monotonic folds into a single monotonic fold.
-static int merge(fold_t *left, fold_t *right, fold_t *result, bool reverse, bool galloping) {
+// Performs one pairwise merge round and carries over any unpaired fold.
+static int bellows_merge_round(fold_t *source, fold_t *destination, size_t *count, bool reverse, merge_func_t merge_function) {
+    size_t out = 0;
+
+    for (size_t i = 0; i + 1 < *count; i += 2) {
+        if (merge_function(&source[i], &source[i + 1], &destination[out], reverse)) {
+            return -1;
+        }
+
+        out++;
+    }
+
+    if (*count & 1U) {
+        fold_t *last = &source[*count - 1];
+
+        fold_clear(&destination[out]);
+
+        if (fold_append(&destination[out], last->values, last->length)) {
+            return -1;
+        }
+
+        out++;
+    }
+
+    *count = out;
+
+    return 0;
+}
+
+// STANDARD MERGING
+
+// Combines two folds using regular two-way merging.
+static int merge_regular(fold_t *left, fold_t *right, fold_t *result, bool reverse) {
+    return merge_two_folds(left, right, result, reverse, false);
+}
+
+// Combines two folds using galloping merge when both folds are sufficiently large.
+static int merge_galloping(fold_t *left, fold_t *right, fold_t *result, bool reverse) {
+    if (left->length < MIN_LEN || right->length < MIN_LEN) {
+        return merge_two_folds(left, right, result, reverse, false);
+    }
+
+    return merge_two_folds(left, right, result, reverse, true);
+}
+
+// Prepares two folds for merging and combines them using the selected merge strategy.
+static int merge_two_folds(fold_t *left, fold_t *right, fold_t *result, bool reverse, bool galloping) {
     size_t capacity = left->length + right->length;
 
-    if (capacity > result->capacity) {
-        if (result->borrowed) {
-            return -1;
-        }
-
-        int *p = result->values ? MEM_REALLOC(result->values, capacity * sizeof(int)) : MEM_MALLOC(capacity * sizeof(int));
-
-        if (!p) {
-            return -1;
-        }
-
-        result->values = p;
-        result->capacity = capacity;
+    if (fold_reserve_exact(result, capacity)) {
+        return -1;
     }
 
     fold_clear(result);
 
-    normalize(left, reverse);
-    normalize(right, reverse);
+    fold_normalize(left, reverse);
+    fold_normalize(right, reverse);
 
-    // Concatenate the two folds if possible.
     if (matches(left->last, right->values[0], true, reverse)) {
-        return fold_append(result, left->values, left->length) || fold_append(result, right->values, right->length) ? -1 : 0;
+        return (fold_append(result, left->values, left->length) || fold_append(result, right->values, right->length) ? -1 : 0);
     }
     else if (matches(right->last, left->values[0], true, reverse)) {
-        return fold_append(result, right->values, right->length) || fold_append(result, left->values, left->length) ? -1 : 0;
+        return (fold_append(result, right->values, right->length) || fold_append(result, left->values, left->length) ? -1 : 0);
     }
 
     size_t left_index = 0;
     size_t right_index = 0;
 
     if (galloping) {
-        // Galloping search optimization.
-        size_t left_streak = 0;
-        size_t right_streak = 0;
-
-        while (left_index < left->length && right_index < right->length) {
-            if (matches(left->values[left_index], right->values[right_index], true, reverse)) {
-                result->values[result->length++] = left->values[left_index++];
-
-                left_streak++;
-                right_streak = 0;
-
-                if (left_streak >= GALLOP_THRESHOLD && left_index < left->length) {
-                    size_t end = gallop(left->values, left_index, left->length, right->values[right_index], true, reverse);
-
-                    memcpy(result->values + result->length, left->values + left_index, (end - left_index) * sizeof(int));
-                    result->length += end - left_index;
-
-                    left_index = end;
-                    left_streak = 0;
-                }
-            }
-            else {
-                result->values[result->length++] = right->values[right_index++];
-
-                right_streak++;
-                left_streak = 0;
-
-                if (right_streak >= GALLOP_THRESHOLD && right_index < right->length) {
-                    size_t end = gallop(right->values, right_index, right->length, left->values[left_index], false, reverse);
-
-                    memcpy(result->values + result->length, right->values + right_index, (end - right_index) * sizeof(int));
-                    result->length += end - right_index;
-
-                    right_index = end;
-                    right_streak = 0;
-                }
-            }
-        }
+        merge_galloping_values(left, right, result, &left_index, &right_index, reverse);
     }
     else {
-        // Regular two-way merge.
-        while (left_index < left->length && right_index < right->length) {
-            if (matches(left->values[left_index], right->values[right_index], true, reverse)) {
-                result->values[result->length++] = left->values[left_index++];
+        merge_regular_values(left, right, result, &left_index, &right_index, reverse);
+    }
+
+    return (fold_append(result, left->values + left_index, left->length - left_index) || fold_append(result, right->values + right_index, right->length - right_index) ? -1 : 0);
+}
+
+// Merges elements from two normalized folds until either fold is exhausted.
+static void merge_regular_values(const fold_t *left, const fold_t *right, fold_t *result, size_t *left_index, size_t *right_index, bool reverse) {
+    while (*left_index < left->length && *right_index < right->length) {
+        if (matches(left->values[*left_index], right->values[*right_index], true, reverse)) {
+            result->values[result->length] = left->values[*left_index];
+            (*left_index)++;
+        }
+        else {
+            result->values[result->length] = right->values[*right_index];
+            (*right_index)++;
+        }
+
+        result->length++;
+    }
+}
+
+// Merges two normalized folds and uses galloping search after consecutive matches.
+static void merge_galloping_values(const fold_t *left, const fold_t *right, fold_t *result, size_t *left_index, size_t *right_index, bool reverse) {
+    size_t left_streak = 0;
+    size_t right_streak = 0;
+
+    while (*left_index < left->length && *right_index < right->length) {
+        if (matches(left->values[*left_index], right->values[*right_index], true, reverse)) {
+            result->values[result->length] = left->values[*left_index];
+            result->length++;
+            (*left_index)++;
+
+            left_streak++;
+            right_streak = 0;
+
+            if (left_streak >= GALLOP_THRESHOLD && *left_index < left->length) {
+                size_t end = gallop(left->values, *left_index, left->length, right->values[*right_index], true, reverse);
+
+                memcpy(result->values + result->length, left->values + *left_index, (end - *left_index) * sizeof(int));
+                result->length += end - *left_index;
+
+                *left_index = end;
+                left_streak = 0;
             }
-            else {
-                result->values[result->length++] = right->values[right_index++];
+        }
+        else {
+            result->values[result->length] = right->values[*right_index];
+            result->length++;
+            (*right_index)++;
+
+            right_streak++;
+            left_streak = 0;
+
+            if (right_streak >= GALLOP_THRESHOLD && *right_index < right->length) {
+                size_t end = gallop(right->values, *right_index, right->length, left->values[*left_index], false, reverse);
+
+                memcpy(result->values + result->length, right->values + *right_index, (end - *right_index) * sizeof(int));
+                result->length += end - *right_index;
+
+                *right_index = end;
+                right_streak = 0;
             }
         }
     }
-
-    if (result->length) {
-        result->last = result->values[result->length - 1];
-    }
-
-    // Concatenate the remaining elements from either fold.
-    return fold_append(result, left->values + left_index, left->length - left_index) || fold_append(result, right->values + right_index, right->length - right_index) ? -1 : 0;
 }
 
-// Does a galloping merge.
-static int merge_galloping(fold_t *left, fold_t *right, fold_t *result, bool reverse) {
-    if (left->length < MIN_LEN || right->length < MIN_LEN) {
-        return merge(left, right, result, reverse, false);
-    }
-
-    return merge(left, right, result, reverse, true);
-}
-
-// Use galloping search to efficiently find the first element
+// Finds the end of a matching range using exponential search followed by binary search.
 static size_t gallop(const int *values, size_t start, size_t size, int target, bool inclusive, bool reverse) {
     size_t step = 1;
     size_t remaining = size - start;
 
-    // Exponential search
     while (step <= remaining && matches(values[start + step - 1], target, inclusive, reverse)) {
         if (step > remaining / 2) {
             step = remaining + 1;
@@ -926,7 +928,6 @@ static size_t gallop(const int *values, size_t start, size_t size, int target, b
     size_t low = start + step / 2;
     size_t high = start + (step < remaining ? step : remaining);
 
-    // Binary search
     while (low < high) {
         size_t mid = low + (high - low) / 2;
 
@@ -941,42 +942,30 @@ static size_t gallop(const int *values, size_t start, size_t size, int target, b
     return low;
 }
 
-// Does a regular merge.
-static int merge_regular(fold_t *left, fold_t *right, fold_t *result, bool reverse) {
-    return merge(left, right, result, reverse, false);
-}
-
-// Combines all folds into a single fold.
-static int k_way_merge(fold_t *folds, size_t count, fold_t *result, bool reverse) {
+// Combines multiple folds using pairwise or heap-based merging depending on the fold count.
+static int merge_multiple_folds(fold_t *folds, size_t count, fold_t *result, bool reverse) {
     if (count <= PAIRWISE_MAX_FOLDS) {
-        return pairwise_merge(folds, count, result, reverse);
+        return merge_pairwise(folds, count, result, reverse);
     }
 
-    if (count == 1) {
-        normalize(&folds[0], reverse);
-    }
-
-    while (count > 1) {
+    while (true) {
         if (count <= MAX_HEAP_SIZE) {
-            return heap_merge(folds, count, result, reverse);
+            return merge_heap(folds, count, result, reverse);
         }
 
         size_t out = 0;
 
         for (size_t i = 0; i < count;) {
-
-            size_t group = (count - i < MAX_HEAP_SIZE ? (count - i) : MAX_HEAP_SIZE);
+            size_t group = (count - i < MAX_HEAP_SIZE ? count - i : MAX_HEAP_SIZE);
 
             if (group == 1) {
-                if (out != i) {
-                    folds[out] = folds[i];
-                    folds[i] = (fold_t){0};
-                }
+                folds[out] = folds[i];
+                folds[i] = (fold_t){0};
             }
             else {
                 fold_t merged = {0};
 
-                if (heap_merge(folds + i, group, &merged, reverse)) {
+                if (merge_heap(folds + i, group, &merged, reverse)) {
                     fold_free(&merged);
                     return -1;
                 }
@@ -994,16 +983,10 @@ static int k_way_merge(fold_t *folds, size_t count, fold_t *result, bool reverse
 
         count = out;
     }
-
-    if (count) {
-        return fold_append(result, folds[0].values, folds[0].length);
-    }
-
-    return 0;
 }
 
-// ???
-static int pairwise_merge(fold_t *folds, size_t count, fold_t *result, bool reverse) {
+// Combines folds using balanced pairwise merging and two reusable buffers.
+static int merge_pairwise(fold_t *folds, size_t count, fold_t *result, bool reverse) {
     if (count <= 2) {
         return bellows_push(folds, count, result, reverse, merge_regular);
     }
@@ -1059,7 +1042,8 @@ static int pairwise_merge(fold_t *folds, size_t count, fold_t *result, bool reve
 
             fold_free(&folds[i]);
 
-            folds[out++] = merged;
+            folds[out] = merged;
+            out++;
             offset += needed;
         }
 
@@ -1076,8 +1060,8 @@ cleanup:
     return status;
 }
 
-// Actual merge implementation of k-way merge.
-static int heap_merge(fold_t *folds, size_t count, fold_t *result, bool reverse) {
+// Combines multiple normalized folds using a heap-based k-way merge.
+static int merge_heap(fold_t *folds, size_t count, fold_t *result, bool reverse) {
     size_t capacity = 0;
 
     for (size_t i = 0; i < count; i++) {
@@ -1103,27 +1087,31 @@ static int heap_merge(fold_t *folds, size_t count, fold_t *result, bool reverse)
     heap_node_t heap[MAX_HEAP_SIZE];
 
     for (size_t i = 0; i < count; i++) {
-        normalize(&folds[i], reverse);
+        fold_normalize(&folds[i], reverse);
         heap[i] = (heap_node_t){i, 0, folds[i].values[0]};
     }
 
-    for (size_t i = count / 2; i > 0; --i) {
-        heap_down(heap, count, i - 1, reverse);
+    for (size_t i = count / 2; i > 0; i--) {
+        heap_sift_down(heap, count, i - 1, reverse);
     }
 
     while (count) {
         heap_node_t node = heap[0];
-        result->values[result->length++] = node.value;
 
-        if (++node.index == folds[node.fold].length) {
-            heap[0] = heap[--count];
+        result->values[result->length] = node.value;
+        result->length++;
+        node.index++;
+
+        if (node.index == folds[node.fold].length) {
+            count--;
+            heap[0] = heap[count];
         }
         else {
             node.value = folds[node.fold].values[node.index];
             heap[0] = node;
         }
 
-        heap_down(heap, count, 0, reverse);
+        heap_sift_down(heap, count, 0, reverse);
     }
 
     result->last = result->values[result->length - 1];
@@ -1131,8 +1119,8 @@ static int heap_merge(fold_t *folds, size_t count, fold_t *result, bool reverse)
     return 0;
 }
 
-// Reorders the heap, if necessary, to maintain the heap property.
-static void heap_down(heap_node_t *heap, size_t count, size_t i, bool reverse) {
+// Restores the heap property by moving a node down to its correct position.
+static void heap_sift_down(heap_node_t *heap, size_t count, size_t i, bool reverse) {
     if (i >= count) {
         return;
     }
@@ -1157,94 +1145,154 @@ static void heap_down(heap_node_t *heap, size_t count, size_t i, bool reverse) {
     heap[i] = node;
 }
 
-// Defines which heap node has higher priority.
+// Determines heap priority based on the requested sort order, using the fold index to break ties.
 static bool heap_before(heap_node_t a, heap_node_t b, bool reverse) {
     if (a.value == b.value) {
         return a.fold < b.fold;
     }
 
-    return (reverse ? (a.value > b.value) : (a.value < b.value));
+    return (reverse ? a.value > b.value : a.value < b.value);
 }
 
-// Evaluates whether the array is mostly ordered or not.
-static bool detect_order(const int *array, bool *use_singles) {
-    size_t changes = 0;
-    int direction = 0;
-    int unique_values[SINGLES_MAX_UNIQUE];
-    size_t unique = 0;
+// STANDARD FOLD MANAGEMENT
 
-    for (size_t i = 0; i < SAMPLE_SIZE; i++) {
-        if (unique <= SINGLES_MAX_UNIQUE) {
-            size_t j = 0;
-
-            while (j < unique && unique_values[j] != array[i]) {
-                j++;
-            }
-
-            if (j == unique) {
-                if (unique < SINGLES_MAX_UNIQUE) {
-                    unique_values[unique] = array[i];
-                }
-
-                unique++;
-            }
+// Ensures that a fold has at least the requested capacity without geometric growth.
+static int fold_reserve_exact(fold_t *fold, size_t capacity) {
+    if (capacity > fold->capacity) {
+        if (fold->borrowed) {
+            return -1;
         }
 
-        if (i == 0) {
-            continue;
+        int *p = (fold->values ? MEM_REALLOC(fold->values, capacity * sizeof(int)) : MEM_MALLOC(capacity * sizeof(int)));
+
+        if (!p) {
+            return -1;
         }
 
-        int current = (array[i] > array[i - 1]) - (array[i] < array[i - 1]);
-
-        if (!current) {
-            continue;
-        }
-
-        if (direction && direction != current) {
-            changes++;
-        }
-
-        direction = current;
+        fold->values = p;
+        fold->capacity = capacity;
     }
 
-    *use_singles = unique <= SINGLES_MAX_UNIQUE || (changes >= SINGLES_MIN_CHANGES && changes <= SINGLES_MAX_CHANGES);
-
-    return changes <= SAMPLE_SIZE * ORDER_PERCENT / 100;
+    return 0;
 }
 
-// Make sure the monotonic order within a fold is correct, and if not, reverse it.
-static void normalize(fold_t *fold, bool reverse) {
+// Appends elements to a fold, growing its owned storage geometrically when necessary.
+static int fold_append(fold_t *fold, const int *values, size_t count) {
+    if (!count) {
+        return 0;
+    }
+    else if (count > SIZE_MAX / sizeof(int) - fold->length) {
+        return -1;
+    }
+
+    size_t needed = fold->length + count;
+
+    if (needed > fold->capacity) {
+        if (fold->borrowed) {
+            return -1;
+        }
+
+        size_t capacity = (fold->capacity ? fold->capacity : STARTING_CAPACITY);
+
+        while (capacity < needed) {
+            if (capacity > SIZE_MAX / sizeof(int) / 2) {
+                capacity = needed;
+                break;
+            }
+
+            capacity *= 2;
+        }
+
+        int *p = MEM_REALLOC(fold->values, capacity * sizeof(int));
+
+        if (!p) {
+            return -1;
+        }
+
+        fold->values = p;
+        fold->capacity = capacity;
+    }
+
+    memcpy(fold->values + fold->length, values, count * sizeof(int));
+
+    fold->length = needed;
+    fold->last = fold->values[needed - 1];
+
+    return 0;
+}
+
+// Appends a single element to a fold, delegating to fold_append when additional capacity is needed.
+static int fold_append_single(fold_t *fold, int value) {
+    if (fold->length == fold->capacity) {
+        return fold_append(fold, &value, 1);
+    }
+
+    fold->values[fold->length] = value;
+    fold->length++;
+    fold->last = value;
+
+    return 0;
+}
+
+// Transfers a fold into the fold list, growing the list when necessary and clearing the source descriptor.
+static int fold_list_append(fold_list_t *list, fold_t *fold) {
+    if (list->length == list->capacity) {
+        if (list->capacity > SIZE_MAX / sizeof(fold_t) / 2) {
+            return -1;
+        }
+
+        size_t capacity = (list->capacity ? list->capacity * 2 : 8);
+
+        fold_t *p = MEM_REALLOC(list->values, capacity * sizeof(fold_t));
+
+        if (!p) {
+            return -1;
+        }
+
+        list->values = p;
+        list->capacity = capacity;
+    }
+
+    list->values[list->length] = *fold;
+    list->length++;
+
+    *fold = (fold_t){0};
+
+    return 0;
+}
+
+// Allocates the backing storage for compressed folds if it has not already been allocated.
+static int fold_list_reserve_storage(fold_list_t *list) {
+    if (!list->storage) {
+        list->storage = MEM_MALLOC(list->storage_capacity * sizeof(int));
+
+        if (!list->storage) {
+            return -1;
+        }
+    }
+
+    return 0;
+}
+
+// Ensures that a fold follows the requested sort order by reversing its elements when necessary.
+static void fold_normalize(fold_t *fold, bool reverse) {
     if (!fold->length) {
         return;
     }
 
     if (reverse ? fold->values[0] < fold->last : fold->values[0] > fold->last) {
-        for (size_t i = 0; i < fold->length / 2; i++) {
-            int temp = fold->values[i];
-            fold->values[i] = fold->values[fold->length - 1 - i];
-            fold->values[fold->length - 1 - i] = temp;
-        }
-
+        reverse_array(fold->values, fold->length);
         fold->last = fold->values[fold->length - 1];
     }
 }
 
-// Compare two values based on inclusiveness and reverse order.
-static bool matches(int value, int target, bool inclusive, bool reverse) {
-    if (reverse) {
-        return (inclusive ? (value >= target) : (value > target));
-    }
-
-    return (inclusive ? (value <= target) : (value < target));
-}
-
-// Clears fold for reuse instead of freeing its memory.
+// Resets the fold's length and last value while retaining its allocated storage.
 static void fold_clear(fold_t *fold) {
     fold->length = 0;
     fold->last = 0;
 }
 
-// Removes fold that is not needed anymore, but leaves its struct intact for reuse.
+// Releases owned storage and resets the fold descriptor.
 static void fold_free(fold_t *fold) {
     if (!fold->borrowed) {
         MEM_FREE(fold->values);
@@ -1253,28 +1301,161 @@ static void fold_free(fold_t *fold) {
     *fold = (fold_t){0};
 }
 
+// LITE ACCORDION
 
-/* ===== LITE HELPERS ================================================== */
+// Sorts small arrays using stack-allocated folds without dynamic memory allocation.
+static int accordion_sort_lite(int *array, size_t length, bool reverse) {
+    size_t end = find_run_end(array, 0, length);
 
-static void lite_merge_folds(lite_fold_t *folds, size_t fold_count, lite_fold_t *result, bool reverse, int *output) {
-    for (size_t i = 0; i < fold_count; i++) {
-        lite_fold_t *fold = &folds[i];
-        int first = fold->values[0];
-        int last = fold->values[fold->length - 1];
+    if (end == length) {
+        if (reverse ? array[0] < array[length - 1] : array[0] > array[length - 1]) {
+            reverse_array(array, length);
+        }
 
-        if (reverse ? (first < last) : (first > last)) {
-            for (size_t j = 0; j < fold->length / 2; j++) {
-                int temp = fold->values[j];
-                fold->values[j] = fold->values[fold->length - 1 - j];
-                fold->values[fold->length - 1 - j] = temp;
+        return 0;
+    }
+
+    int accordion_storage[LITE_MAX_FOLDS][LITE_MAX_LIST_SIZE];
+    lite_fold_t accordion[LITE_MAX_FOLDS];
+    size_t accordion_count = 1;
+
+    for (size_t i = 0; i < LITE_MAX_FOLDS; i++) {
+        accordion[i].values = accordion_storage[i];
+    }
+
+    int compressed_storage[LITE_MAX_LIST_SIZE];
+    lite_fold_t compressed[(LITE_MAX_LIST_SIZE + LITE_MAX_FOLDS - 1) / LITE_MAX_FOLDS];
+    size_t compressed_count = 0;
+    size_t compressed_offset = 0;
+
+    memcpy(accordion[0].values, array, end * sizeof(int));
+    accordion[0].length = end;
+    accordion[0].last = array[end - 1];
+
+    lite_bellows_pull(array, length, end, accordion, &accordion_count, compressed, &compressed_count, compressed_storage, &compressed_offset, reverse);
+
+    lite_bellows_finalize(array, accordion, accordion_count, compressed, compressed_count, compressed_storage, compressed_offset, reverse);
+
+    return 0;
+}
+
+// LITE BELLOWS
+
+// Detects monotonic runs and distributes them into stack-allocated folds, compressing when necessary.
+static void lite_bellows_pull(const int *array, size_t length, size_t start, lite_fold_t *accordion, size_t *accordion_count, lite_fold_t *compressed, size_t *compressed_count, int *compressed_storage, size_t *compressed_offset, bool reverse) {
+    while (start < length) {
+        size_t end = find_run_end(array, start, length);
+        size_t run_length = end - start;
+
+        if (lite_should_extend_run(accordion, *accordion_count, run_length)) {
+            size_t remaining = length - start;
+            size_t extended = (remaining < LITE_EXTEND_RUN_LENGTH ? remaining : LITE_EXTEND_RUN_LENGTH);
+
+            if (*accordion_count == LITE_MAX_FOLDS) {
+                lite_bellows_compress(accordion, accordion_count, compressed, compressed_count, compressed_storage, compressed_offset, reverse);
+            }
+
+            lite_fold_t *fold = &accordion[*accordion_count];
+            (*accordion_count)++;
+
+            memcpy(fold->values, array + start, extended * sizeof(int));
+            insertion_sort(fold->values, extended, reverse);
+
+            fold->length = extended;
+            fold->last = fold->values[extended - 1];
+
+            start += extended;
+            continue;
+        }
+
+        int first = array[start];
+        int last = array[end - 1];
+
+        bool ascending = first <= last;
+        bool descending = first >= last;
+        bool appended = false;
+
+        for (size_t i = 0; i < *accordion_count; i++) {
+            lite_fold_t *fold = &accordion[i];
+
+            if (fold_accepts_run(fold->values[0], fold->last, first, ascending, descending)) {
+                lite_fold_append(fold, array + start, run_length);
+                appended = true;
+                break;
             }
         }
+
+        if (!appended) {
+            if (*accordion_count == LITE_MAX_FOLDS) {
+                lite_bellows_compress(accordion, accordion_count, compressed, compressed_count, compressed_storage, compressed_offset, reverse);
+            }
+
+            lite_fold_t *fold = &accordion[*accordion_count];
+            (*accordion_count)++;
+
+            fold->length = 0;
+            lite_fold_append(fold, array + start, run_length);
+        }
+
+        start = end;
+    }
+}
+
+// Determines whether a short run should be extended based on the number of small active folds.
+static bool lite_should_extend_run(const lite_fold_t *accordion, size_t count, size_t run_length) {
+    if (run_length >= LITE_EXTEND_RUN_LENGTH) {
+        return false;
+    }
+
+    size_t small_folds = 0;
+
+    for (size_t i = 0; i < count; i++) {
+        if (accordion[i].length <= LITE_EXTEND_MAX_FOLD_LENGTH) {
+            small_folds++;
+        }
+    }
+
+    return small_folds >= LITE_EXTEND_MIN_FOLDS;
+}
+
+// Compresses the active folds into a single fold and resets the active fold count.
+static void lite_bellows_compress(lite_fold_t *accordion, size_t *accordion_count, lite_fold_t *compressed, size_t *compressed_count, int *compressed_storage, size_t *compressed_offset, bool reverse) {
+    lite_fold_t *fold = &compressed[*compressed_count];
+
+    fold->values = compressed_storage + *compressed_offset;
+
+    lite_bellows_push(accordion, *accordion_count, fold, reverse, NULL);
+
+    *compressed_offset += fold->length;
+    (*compressed_count)++;
+
+    *accordion_count = 0;
+}
+
+// Merges the remaining active and compressed folds into the original array.
+static void lite_bellows_finalize(int *array, lite_fold_t *accordion, size_t accordion_count, lite_fold_t *compressed, size_t compressed_count, int *compressed_storage, size_t compressed_offset, bool reverse) {
+    if (compressed_count > 0) {
+        lite_bellows_compress(accordion, &accordion_count, compressed, &compressed_count, compressed_storage, &compressed_offset, reverse);
+
+        lite_bellows_push(compressed, compressed_count, NULL, reverse, array);
+    }
+    else {
+        lite_bellows_push(accordion, accordion_count, NULL, reverse, array);
+    }
+}
+
+// Combines Lite folds through successive pairwise merge rounds using stack-allocated buffers.
+static void lite_bellows_push(lite_fold_t *folds, size_t fold_count, lite_fold_t *result, bool reverse, int *output) {
+    for (size_t i = 0; i < fold_count; i++) {
+        lite_fold_normalize(&folds[i], reverse);
     }
 
     int storage[2][LITE_MAX_LIST_SIZE];
     size_t capacity = (fold_count + 1) / 2;
     lite_fold_t merged[2][capacity];
+
     size_t current = 0;
+
     lite_fold_t *source = folds;
     lite_fold_t *destination = merged[current];
 
@@ -1284,64 +1465,12 @@ static void lite_merge_folds(lite_fold_t *folds, size_t fold_count, lite_fold_t 
         for (size_t i = 0; i < fold_count - 1; i += 2) {
             lite_fold_t *left = &source[i];
             lite_fold_t *right = &source[i + 1];
+            lite_fold_t *result_fold = &destination[i / 2];
 
-            destination[i / 2].values = storage[current] + offset;
+            result_fold->values = storage[current] + offset;
             offset += left->length + right->length;
 
-            if ((reverse ? (left->values[left->length - 1] >= right->values[0]) : (left->values[left->length - 1] <= right->values[0]))) {
-                memcpy(destination[i / 2].values, left->values, left->length * sizeof(int));
-                memcpy(destination[i / 2].values + left->length, right->values, right->length * sizeof(int));
-
-                destination[i / 2].length = left->length + right->length;
-                continue;
-            }
-            else if ((reverse ? (right->values[right->length - 1] >= left->values[0]) : (right->values[right->length - 1] <= left->values[0]))) {
-                memcpy(destination[i / 2].values, right->values, right->length * sizeof(int));
-                memcpy(destination[i / 2].values + right->length, left->values, left->length * sizeof(int));
-
-                destination[i / 2].length = right->length + left->length;
-                continue;
-            }
-
-            lite_fold_t *result_fold = &destination[i / 2];
-            size_t result_index = 0;
-            size_t left_index = 0;
-            size_t right_index = 0;
-
-            int left_value = left->values[0];
-            int right_value = right->values[0];
-
-            while (true) {
-                if (reverse ? (left_value >= right_value) : (left_value <= right_value)) {
-                    result_fold->values[result_index++] = left_value;
-                    left_index++;
-
-                    if (left_index == left->length) {
-                        break;
-                    }
-
-                    left_value = left->values[left_index];
-                }
-                else {
-                    result_fold->values[result_index++] = right_value;
-                    right_index++;
-
-                    if (right_index == right->length) {
-                        break;
-                    }
-
-                    right_value = right->values[right_index];
-                }
-            }
-
-            if (left_index < left->length) {
-                memcpy(result_fold->values + result_index, left->values + left_index, (left->length - left_index) * sizeof(int));
-            }
-            else {
-                memcpy(result_fold->values + result_index, right->values + right_index, (right->length - right_index) * sizeof(int));
-            }
-
-            result_fold->length = left->length + right->length;
+            lite_merge_two_folds(left, right, result_fold, reverse);
         }
 
         if (fold_count & 1) {
@@ -1368,4 +1497,153 @@ static void lite_merge_folds(lite_fold_t *folds, size_t fold_count, lite_fold_t 
         result->length = source[0].length;
         memcpy(result->values, source[0].values, result->length * sizeof(int));
     }
+}
+
+// LITE MERGING
+
+// Merges two normalized Lite folds, using direct concatenation when their ranges do not overlap.
+static void lite_merge_two_folds(const lite_fold_t *left, const lite_fold_t *right, lite_fold_t *result, bool reverse) {
+    if (reverse ? left->values[left->length - 1] >= right->values[0] : left->values[left->length - 1] <= right->values[0]) {
+        memcpy(result->values, left->values, left->length * sizeof(int));
+        memcpy(result->values + left->length, right->values, right->length * sizeof(int));
+
+        result->length = left->length + right->length;
+        return;
+    }
+    else if (reverse ? right->values[right->length - 1] >= left->values[0] : right->values[right->length - 1] <= left->values[0]) {
+        memcpy(result->values, right->values, right->length * sizeof(int));
+        memcpy(result->values + right->length, left->values, left->length * sizeof(int));
+
+        result->length = right->length + left->length;
+        return;
+    }
+
+    size_t result_index = 0;
+    size_t left_index = 0;
+    size_t right_index = 0;
+
+    int left_value = left->values[0];
+    int right_value = right->values[0];
+
+    while (true) {
+        if (reverse ? left_value >= right_value : left_value <= right_value) {
+            result->values[result_index] = left_value;
+            result_index++;
+            left_index++;
+
+            if (left_index == left->length) {
+                break;
+            }
+
+            left_value = left->values[left_index];
+        }
+        else {
+            result->values[result_index] = right_value;
+            result_index++;
+            right_index++;
+
+            if (right_index == right->length) {
+                break;
+            }
+
+            right_value = right->values[right_index];
+        }
+    }
+
+    if (left_index < left->length) {
+        memcpy(result->values + result_index, left->values + left_index, (left->length - left_index) * sizeof(int));
+    }
+    else {
+        memcpy(result->values + result_index, right->values + right_index, (right->length - right_index) * sizeof(int));
+    }
+
+    result->length = left->length + right->length;
+}
+
+// LITE FOLD MANAGEMENT
+
+// Appends elements to a Lite fold using its preallocated storage.
+static void lite_fold_append(lite_fold_t *fold, const int *values, size_t count) {
+    memcpy(fold->values + fold->length, values, count * sizeof(int));
+
+    fold->length += count;
+    fold->last = values[count - 1];
+}
+
+// Ensures that a Lite fold follows the requested sort order by reversing its elements when necessary.
+static void lite_fold_normalize(lite_fold_t *fold, bool reverse) {
+    int first = fold->values[0];
+    int last = fold->values[fold->length - 1];
+
+    if (reverse ? first < last : first > last) {
+        reverse_array(fold->values, fold->length);
+    }
+}
+
+// SHARED UTILITIES
+
+// Compares two values according to the requested sort order and comparison inclusivity.
+static bool matches(int value, int target, bool inclusive, bool reverse) {
+    if (reverse) {
+        return (inclusive ? value >= target : value > target);
+    }
+
+    return (inclusive ? value <= target : value < target);
+}
+
+// Detects a monotonic run starting at the given index and returns its exclusive end index.
+static size_t find_run_end(const int *array, size_t start, size_t length) {
+    size_t end = start + 1;
+    int first = array[start];
+
+    while (end < length && array[end] == first) {
+        end++;
+    }
+
+    if (end < length) {
+        bool ascending = array[end] > first;
+        end++;
+
+        if (ascending) {
+            while (end < length && array[end] >= array[end - 1]) {
+                end++;
+            }
+        }
+        else {
+            while (end < length && array[end] <= array[end - 1]) {
+                end++;
+            }
+        }
+    }
+
+    return end;
+}
+
+// Reverses the order of elements in an array in place.
+static void reverse_array(int *array, size_t length) {
+    for (size_t i = 0; i < length / 2; i++) {
+        int temp = array[i];
+        array[i] = array[length - 1 - i];
+        array[length - 1 - i] = temp;
+    }
+}
+
+// Sorts an array in place using insertion sort in the requested sort order.
+static void insertion_sort(int *array, size_t length, bool reverse) {
+    for (size_t i = 1; i < length; i++) {
+        int value = array[i];
+        size_t j = i;
+
+        while (j > 0 && matches(value, array[j - 1], false, reverse)) {
+            array[j] = array[j - 1];
+            j--;
+        }
+
+        array[j] = value;
+    }
+}
+
+// Determines whether a run can be appended to a fold while preserving its monotonic order.
+static bool fold_accepts_run(int fold_first, int fold_last, int run_first, bool ascending, bool descending) {
+    return (ascending & (fold_last <= run_first) & (fold_first <= fold_last)) | (descending & (fold_last >= run_first) & (fold_first >= fold_last));
 }

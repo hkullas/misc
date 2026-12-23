@@ -168,7 +168,7 @@ def run_all(list_size: int = 256, iterations: int = 100, profile_mode: int = 0) 
 
     algorithms = {
         "Accordion": accordion_sort,
-        # "sorted": sorted,
+        "sorted": sorted,
         "Introsort": intro_lib.introsort,
         "NumPy Stable": "stable",
         # "NumPy Heap": "heapsort",
@@ -386,10 +386,10 @@ def run_default_suite() -> None:
     test_correctness()
 
     benchmarks = (
-        (100, 100000),
+        (100, 10000),
         (1000, 10000),
         (10000, 1000),
-        (100000, 500),
+        (100000, 100),
         (1000000, 100),
     )
 
