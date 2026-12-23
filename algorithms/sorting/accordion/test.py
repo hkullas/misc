@@ -16,6 +16,8 @@ import sys
 import time
 from pathlib import Path
 
+import numpy as np
+
 
 class MemoryStats(ctypes.Structure):
     _fields_ = [(name, ctypes.c_size_t) for name in (
@@ -161,8 +163,11 @@ def run_all(list_size: int = 256, iterations: int = 100, profile_mode: int = 0) 
         raise ValueError("Iterations must be positive")
 
     algorithms = {
-        "sorted": sorted,
         "Accordion": accordion_sort,
+        "sorted": sorted,
+        "NumPy Quick": "quicksort",
+        "NumPy Heap": "heapsort",
+        "NumPy Stable": "stable",
     }
 
     patterns = (
@@ -233,6 +238,12 @@ def run_all(list_size: int = 256, iterations: int = 100, profile_mode: int = 0) 
                 if status != 0:
                     raise RuntimeError("Accordion Sort failed!")
                 sorted_list = list(array)
+            elif name.startswith("NumPy"):
+                array = np.array(unsorted_list, dtype=np.int32)
+                start = time.perf_counter_ns()
+                array.sort(kind=algorithms[name], descending=reverse)
+                end = time.perf_counter_ns()
+                sorted_list = array.tolist()
             else:
                 start = time.perf_counter_ns()
                 sorted_list = sorted(unsorted_list, reverse=reverse)
@@ -354,34 +365,39 @@ def run_default_suite() -> None:
     )
 
     results = []
-    total_sorted_ns = 0
-    total_accordion_ns = 0
+    totals = {}
     total_iterations = 0
 
     for list_size, iterations in benchmarks:
         elapsed = run_all(list_size, iterations)
         if elapsed is None:
             raise RuntimeError("Benchmark did not return results")
-
-        sorted_ns = elapsed["sorted"]
-        accordion_ns = elapsed["Accordion"]
-        results.append((list_size, iterations, sorted_ns, accordion_ns))
-        total_sorted_ns += sorted_ns
-        total_accordion_ns += accordion_ns
+        results.append((list_size, iterations, elapsed))
+        for name, duration in elapsed.items():
+            totals[name] = totals.get(name, 0) + duration
         total_iterations += iterations
 
     print("\n===== COLLECTIVE BENCHMARK SUMMARY =====")
-    print(f"{'Elements':>10} {'Iterations':>12} {'sorted (us)':>15} {'Accordion (us)':>16} {'Difference':>12}")
-
-    for list_size, iterations, sorted_ns, accordion_ns in results:
-        difference = (accordion_ns / sorted_ns - 1) * 100
-        print(f"{list_size:>10} {iterations:>12} {sorted_ns / iterations / 1000:>15.2f}", f"{accordion_ns / iterations / 1000:>16.2f} {difference:>+11.2f}%")
-
-    difference = (total_accordion_ns / total_sorted_ns - 1) * 100
-    print("-" * 70)
-    print(f"{'Overall':>10} {total_iterations:>12} {total_sorted_ns / total_iterations / 1000:>15.2f}", f"{total_accordion_ns / total_iterations / 1000:>16.2f} {difference:>+11.2f}%")
-    print(f"Total sorting time: sorted = {total_sorted_ns / 1e9:.3f}s | Accordion = {total_accordion_ns / 1e9:.3f}s")
-    print("Overall averages are weighted by iteration count. Negative difference means Accordion is faster.")
+    header = f"{'Elements':>10} {'Iterations':>12}"
+    for name in totals:
+        header += f" {name + ' (us)':>20}"
+    print(header)
+    for list_size, iterations, elapsed in results:
+        row = f"{list_size:>10} {iterations:>12}"
+        for name in totals:
+            row += f" {elapsed[name] / iterations / 1000:>20.2f}"
+        print(row)
+    print("-" * len(header))
+    row = f"{'Overall':>10} {total_iterations:>12}"
+    for name, duration in totals.items():
+        row += f" {duration / total_iterations / 1000:>20.2f}"
+    print(row)
+    print("\nTotal sorting time:")
+    for name, duration in totals.items():
+        difference = (duration / totals["Accordion"] - 1) * 100
+        print(f"{name:15}: {duration / 1e9:>8.3f}s ({difference:+.2f}%)")
+    print("\nOverall averages are weighted by iteration count.")
+    print("Differences are relative to Accordion.")
 
 
 if __name__ == "__main__":
