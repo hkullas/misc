@@ -168,11 +168,11 @@ def run_all(list_size: int = 256, iterations: int = 100, profile_mode: int = 0) 
 
     algorithms = {
         "Accordion": accordion_sort,
-        "Introsort": intro_lib.introsort,
         "sorted": sorted,
-        "NumPy Quick": "quicksort",
-        # "NumPy Heap": "heapsort",
+        "Introsort": intro_lib.introsort,
         "NumPy Stable": "stable",
+        # "NumPy Heap": "heapsort",
+        "NumPy Quick": "quicksort",
     }
 
     patterns = (
