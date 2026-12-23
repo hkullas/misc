@@ -7,32 +7,10 @@
 
 /*
 gcc -std=c17 -O3 -g -shared -o accordion.dll accordion.c
+gcc -std=c17 -O3 -g -shared -o introsort.dll introsort.c
 gcc -std=c17 -O3 -g -DACCORDION_MEMORY_PROFILE -shared -o accordion_mem_prof.dll accordion.c memory_profile.c
-
 py .\test.py
-
-    ===== COLLECTIVE BENCHMARK SUMMARY =====
-      Elements   Iterations     sorted (us)   Accordion (us)   Difference
-           100       100000            2.80             2.72       -2.82%
-          1000        10000           36.13            30.21      -16.39%
-         10000         1000          493.83           334.29      -32.31%
-        100000          500         6537.05          3608.45      -44.80%
-       1000000          100       106332.73         41169.15      -61.28%
-    ----------------------------------------------------------------------
-       Overall       111600          134.74            61.20      -54.58%
-    Total sorting time: sorted = 15.037s | Accordion = 6.830s
-    Overall averages are weighted by iteration count. Negative difference means Accordion is faster.
-
 py .\test.py 10000 1000 3
-
-    MEMORY PROFILE: 10000 elements, 1000 iterations
-    malloc_calls        : 24,071
-    realloc_calls       : 22,291
-    free_calls          : 288,260
-    allocated_bytes     : 180,606,596 B (176373.63 KiB)
-    freed_bytes         : 180,606,596 B (176373.63 KiB)
-    current_bytes       : 0 B (0.00 KiB)
-    peak_bytes          : 190,980 B (186.50 KiB)
 */
 
 

@@ -36,6 +36,10 @@ lib.accordion_sort.argtypes = [
 
 lib.accordion_sort.restype = ctypes.c_int
 
+intro_lib = ctypes.CDLL(str(Path("introsort.dll").resolve()))
+intro_lib.introsort.argtypes = lib.accordion_sort.argtypes
+intro_lib.introsort.restype = lib.accordion_sort.restype
+
 
 def accordion_sort(values: list[int], reverse: bool = False) -> list[int]:
     length = len(values)
@@ -164,9 +168,10 @@ def run_all(list_size: int = 256, iterations: int = 100, profile_mode: int = 0) 
 
     algorithms = {
         "Accordion": accordion_sort,
+        "Introsort": intro_lib.introsort,
         "sorted": sorted,
         "NumPy Quick": "quicksort",
-        "NumPy Heap": "heapsort",
+        # "NumPy Heap": "heapsort",
         "NumPy Stable": "stable",
     }
 
@@ -230,18 +235,25 @@ def run_all(list_size: int = 256, iterations: int = 100, profile_mode: int = 0) 
         random.shuffle(execution_order)
         for name in execution_order:
             unsorted_list = base_list.copy()
-            if name == "Accordion":
+            if name in ("Accordion", "Introsort"):
                 array = (ctypes.c_int * len(unsorted_list))(*unsorted_list)
+                sort_function = (
+                    lib.accordion_sort
+                    if name == "Accordion"
+                    else intro_lib.introsort
+                )
                 start = time.perf_counter_ns()
-                status = lib.accordion_sort(array, len(array), reverse)
+                status = sort_function(array, len(array), reverse)
                 end = time.perf_counter_ns()
                 if status != 0:
-                    raise RuntimeError("Accordion Sort failed!")
+                    raise RuntimeError(f"{name} failed!")
                 sorted_list = list(array)
             elif name.startswith("NumPy"):
                 array = np.array(unsorted_list, dtype=np.int32)
                 start = time.perf_counter_ns()
-                array.sort(kind=algorithms[name], descending=reverse)
+                array.sort(kind=algorithms[name])
+                if reverse:
+                    array[:] = array[::-1]
                 end = time.perf_counter_ns()
                 sorted_list = array.tolist()
             else:

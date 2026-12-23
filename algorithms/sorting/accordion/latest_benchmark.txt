@@ -1,0 +1,351 @@
+PASS: 979982 correctness tests
+
+==========
+Average time for 100000 iterations of 100 elements:
+Accordion    : 2.8us (0.003ms) Median: 3.40us | StdDev: 1.72us | P95: 4.10us
+Introsort    : 2.1us (0.002ms) Median: 2.40us | StdDev: 1.12us | P95: 2.80us
+sorted       : 3.0us (0.003ms) Median: 3.40us | StdDev: 1.71us | P95: 3.90us
+NumPy Quick  : 0.7us (0.001ms) Median: 0.80us | StdDev: 0.83us | P95: 1.10us
+NumPy Stable : 1.8us (0.002ms) Median: 1.90us | StdDev: 1.00us | P95: 2.60us
+
+RANDOM (30000 iterations):
+Accordion    : 4.0us (0.004ms) Median: 3.90us | StdDev: 1.70us | P95: 4.20us
+Introsort    : 2.7us (0.003ms) Median: 2.60us | StdDev: 1.29us | P95: 2.90us
+sorted       : 3.7us (0.004ms) Median: 3.70us | StdDev: 1.47us | P95: 4.00us
+NumPy Quick  : 0.7us (0.001ms) Median: 0.80us | StdDev: 0.82us | P95: 1.10us
+NumPy Stable : 2.2us (0.002ms) Median: 2.30us | StdDev: 1.09us | P95: 2.70us
+
+DUPLICATES (20000 iterations):
+Accordion    : 3.8us (0.004ms) Median: 3.80us | StdDev: 1.15us | P95: 4.10us
+Introsort    : 2.6us (0.003ms) Median: 2.50us | StdDev: 0.43us | P95: 2.80us
+sorted       : 3.7us (0.004ms) Median: 3.70us | StdDev: 1.58us | P95: 3.90us
+NumPy Quick  : 0.8us (0.001ms) Median: 0.90us | StdDev: 0.74us | P95: 1.10us
+NumPy Stable : 2.2us (0.002ms) Median: 2.20us | StdDev: 0.64us | P95: 2.60us
+
+NEARLY_SORTED (15000 iterations):
+Accordion    : 1.6us (0.002ms) Median: 1.60us | StdDev: 0.86us | P95: 1.90us
+Introsort    : 1.5us (0.002ms) Median: 1.40us | StdDev: 0.89us | P95: 2.00us
+sorted       : 3.0us (0.003ms) Median: 2.90us | StdDev: 1.21us | P95: 3.70us
+NumPy Quick  : 0.7us (0.001ms) Median: 0.80us | StdDev: 0.39us | P95: 1.10us
+NumPy Stable : 1.3us (0.001ms) Median: 1.30us | StdDev: 0.46us | P95: 1.70us
+
+MIXED_RUNS (15000 iterations):
+Accordion    : 2.6us (0.003ms) Median: 2.60us | StdDev: 0.68us | P95: 2.90us
+Introsort    : 2.0us (0.002ms) Median: 2.00us | StdDev: 0.96us | P95: 2.30us
+sorted       : 3.2us (0.003ms) Median: 3.20us | StdDev: 1.42us | P95: 3.50us
+NumPy Quick  : 0.8us (0.001ms) Median: 0.80us | StdDev: 0.81us | P95: 1.20us
+NumPy Stable : 1.8us (0.002ms) Median: 1.80us | StdDev: 1.09us | P95: 2.30us
+
+SORTED (5000 iterations):
+Accordion    : 0.8us (0.001ms) Median: 0.70us | StdDev: 0.18us | P95: 0.90us
+Introsort    : 1.1us (0.001ms) Median: 1.10us | StdDev: 0.32us | P95: 1.30us
+sorted       : 0.6us (0.001ms) Median: 0.60us | StdDev: 0.09us | P95: 0.70us
+NumPy Quick  : 0.8us (0.001ms) Median: 0.80us | StdDev: 1.46us | P95: 1.10us
+NumPy Stable : 0.7us (0.001ms) Median: 0.80us | StdDev: 0.34us | P95: 1.00us
+
+REVERSE_SORTED (5000 iterations):
+Accordion    : 0.8us (0.001ms) Median: 0.80us | StdDev: 0.43us | P95: 0.90us
+Introsort    : 1.1us (0.001ms) Median: 1.10us | StdDev: 1.42us | P95: 1.30us
+sorted       : 0.6us (0.001ms) Median: 0.60us | StdDev: 1.43us | P95: 0.70us
+NumPy Quick  : 0.8us (0.001ms) Median: 0.80us | StdDev: 1.65us | P95: 1.10us
+NumPy Stable : 0.7us (0.001ms) Median: 0.80us | StdDev: 0.44us | P95: 1.10us
+
+FEW_UNIQUE (5000 iterations):
+Accordion    : 2.0us (0.002ms) Median: 2.00us | StdDev: 1.68us | P95: 2.20us
+Introsort    : 2.1us (0.002ms) Median: 2.10us | StdDev: 0.34us | P95: 2.30us
+sorted       : 3.5us (0.003ms) Median: 3.50us | StdDev: 0.71us | P95: 3.70us
+NumPy Quick  : 0.7us (0.001ms) Median: 0.80us | StdDev: 0.34us | P95: 1.10us
+NumPy Stable : 2.0us (0.002ms) Median: 2.00us | StdDev: 0.45us | P95: 2.50us
+
+ALL_EQUAL (5000 iterations):
+Accordion    : 0.8us (0.001ms) Median: 0.70us | StdDev: 0.37us | P95: 0.90us
+Introsort    : 1.1us (0.001ms) Median: 1.00us | StdDev: 0.19us | P95: 1.20us
+sorted       : 0.6us (0.001ms) Median: 0.60us | StdDev: 0.31us | P95: 0.70us
+NumPy Quick  : 0.7us (0.001ms) Median: 0.75us | StdDev: 0.47us | P95: 1.10us
+NumPy Stable : 0.7us (0.001ms) Median: 0.60us | StdDev: 0.31us | P95: 1.00us
+
+==========
+Average time for 10000 iterations of 1000 elements:
+Accordion    : 30.4us (0.030ms) Median: 44.20us | StdDev: 21.79us | P95: 56.40us
+Introsort    : 19.5us (0.020ms) Median: 26.10us | StdDev: 10.10us | P95: 30.10us
+sorted       : 37.5us (0.038ms) Median: 48.20us | StdDev: 21.75us | P95: 62.50us
+NumPy Quick  : 3.2us (0.003ms) Median: 3.10us | StdDev: 1.39us | P95: 4.90us
+NumPy Stable : 17.9us (0.018ms) Median: 25.40us | StdDev: 10.90us | P95: 29.60us
+
+RANDOM (3000 iterations):
+Accordion    : 48.2us (0.048ms) Median: 47.10us | StdDev: 3.93us | P95: 56.80us
+Introsort    : 29.1us (0.029ms) Median: 28.60us | StdDev: 2.63us | P95: 33.00us
+sorted       : 58.5us (0.059ms) Median: 58.20us | StdDev: 5.25us | P95: 68.60us
+NumPy Quick  : 3.4us (0.003ms) Median: 3.30us | StdDev: 1.27us | P95: 5.20us
+NumPy Stable : 28.2us (0.028ms) Median: 27.60us | StdDev: 2.79us | P95: 31.80us
+
+DUPLICATES (2000 iterations):
+Accordion    : 55.5us (0.055ms) Median: 54.50us | StdDev: 4.13us | P95: 63.80us
+Introsort    : 28.5us (0.029ms) Median: 28.00us | StdDev: 2.78us | P95: 32.20us
+sorted       : 53.6us (0.054ms) Median: 53.00us | StdDev: 4.11us | P95: 63.00us
+NumPy Quick  : 3.4us (0.003ms) Median: 3.30us | StdDev: 1.34us | P95: 5.10us
+NumPy Stable : 27.6us (0.028ms) Median: 27.10us | StdDev: 2.48us | P95: 30.70us
+
+NEARLY_SORTED (1500 iterations):
+Accordion    : 20.9us (0.021ms) Median: 20.40us | StdDev: 2.85us | P95: 25.00us
+Introsort    : 11.8us (0.012ms) Median: 10.40us | StdDev: 3.97us | P95: 17.10us
+sorted       : 33.4us (0.033ms) Median: 33.75us | StdDev: 5.24us | P95: 41.00us
+NumPy Quick  : 3.4us (0.003ms) Median: 3.30us | StdDev: 1.15us | P95: 4.90us
+NumPy Stable : 10.3us (0.010ms) Median: 10.00us | StdDev: 1.97us | P95: 12.30us
+
+MIXED_RUNS (1500 iterations):
+Accordion    : 6.1us (0.006ms) Median: 6.00us | StdDev: 1.24us | P95: 7.60us
+Introsort    : 13.0us (0.013ms) Median: 12.80us | StdDev: 2.60us | P95: 16.00us
+sorted       : 12.3us (0.012ms) Median: 12.10us | StdDev: 2.89us | P95: 16.90us
+NumPy Quick  : 3.4us (0.003ms) Median: 3.30us | StdDev: 1.49us | P95: 4.90us
+NumPy Stable : 8.2us (0.008ms) Median: 8.10us | StdDev: 1.84us | P95: 11.10us
+
+SORTED (500 iterations):
+Accordion    : 1.2us (0.001ms) Median: 1.10us | StdDev: 1.32us | P95: 1.70us
+Introsort    : 4.6us (0.005ms) Median: 4.50us | StdDev: 0.98us | P95: 5.30us
+sorted       : 3.6us (0.004ms) Median: 4.00us | StdDev: 0.87us | P95: 4.40us
+NumPy Quick  : 3.2us (0.003ms) Median: 3.20us | StdDev: 1.61us | P95: 4.50us
+NumPy Stable : 1.4us (0.001ms) Median: 1.50us | StdDev: 0.90us | P95: 2.70us
+
+REVERSE_SORTED (500 iterations):
+Accordion    : 1.2us (0.001ms) Median: 1.10us | StdDev: 0.73us | P95: 1.80us
+Introsort    : 4.5us (0.005ms) Median: 4.40us | StdDev: 0.71us | P95: 5.30us
+sorted       : 3.7us (0.004ms) Median: 3.60us | StdDev: 1.13us | P95: 4.50us
+NumPy Quick  : 3.0us (0.003ms) Median: 3.00us | StdDev: 0.99us | P95: 4.50us
+NumPy Stable : 1.7us (0.002ms) Median: 1.70us | StdDev: 1.40us | P95: 3.00us
+
+FEW_UNIQUE (500 iterations):
+Accordion    : 13.2us (0.013ms) Median: 12.80us | StdDev: 2.25us | P95: 15.40us
+Introsort    : 13.7us (0.014ms) Median: 13.40us | StdDev: 2.09us | P95: 15.10us
+sorted       : 37.6us (0.038ms) Median: 37.30us | StdDev: 2.43us | P95: 41.90us
+NumPy Quick  : 2.8us (0.003ms) Median: 2.75us | StdDev: 1.45us | P95: 4.20us
+NumPy Stable : 18.5us (0.018ms) Median: 18.00us | StdDev: 2.62us | P95: 20.90us
+
+ALL_EQUAL (500 iterations):
+Accordion    : 1.1us (0.001ms) Median: 1.00us | StdDev: 0.29us | P95: 1.70us
+Introsort    : 4.3us (0.004ms) Median: 4.10us | StdDev: 1.20us | P95: 5.00us
+sorted       : 3.1us (0.003ms) Median: 3.10us | StdDev: 0.79us | P95: 4.20us
+NumPy Quick  : 1.3us (0.001ms) Median: 1.10us | StdDev: 0.85us | P95: 2.50us
+NumPy Stable : 1.3us (0.001ms) Median: 1.10us | StdDev: 0.76us | P95: 2.60us
+
+==========
+Average time for 1000 iterations of 10000 elements:
+Accordion    : 336.9us (0.337ms) Median: 428.60us | StdDev: 271.48us | P95: 653.40us
+Introsort    : 231.4us (0.231ms) Median: 304.50us | StdDev: 135.16us | P95: 386.10us
+sorted       : 503.6us (0.504ms) Median: 631.00us | StdDev: 331.76us | P95: 851.00us
+NumPy Quick  : 31.3us (0.031ms) Median: 31.90us | StdDev: 10.88us | P95: 43.70us
+NumPy Stable : 216.4us (0.216ms) Median: 271.05us | StdDev: 163.26us | P95: 395.60us
+
+RANDOM (300 iterations):
+Accordion    : 574.7us (0.575ms) Median: 569.50us | StdDev: 21.83us | P95: 614.40us
+Introsort    : 363.6us (0.364ms) Median: 358.05us | StdDev: 19.91us | P95: 403.10us
+sorted       : 821.7us (0.822ms) Median: 813.05us | StdDev: 38.81us | P95: 866.30us
+NumPy Quick  : 34.9us (0.035ms) Median: 33.55us | StdDev: 7.67us | P95: 45.90us
+NumPy Stable : 376.1us (0.376ms) Median: 369.90us | StdDev: 18.44us | P95: 412.10us
+
+DUPLICATES (200 iterations):
+Accordion    : 640.2us (0.640ms) Median: 637.25us | StdDev: 24.70us | P95: 678.00us
+Introsort    : 358.0us (0.358ms) Median: 353.90us | StdDev: 20.61us | P95: 386.40us
+sorted       : 810.9us (0.811ms) Median: 805.25us | StdDev: 25.08us | P95: 854.10us
+NumPy Quick  : 34.7us (0.035ms) Median: 34.60us | StdDev: 5.04us | P95: 43.70us
+NumPy Stable : 370.7us (0.371ms) Median: 364.50us | StdDev: 18.00us | P95: 402.50us
+
+NEARLY_SORTED (150 iterations):
+Accordion    : 187.6us (0.188ms) Median: 183.60us | StdDev: 20.46us | P95: 219.80us
+Introsort    : 126.1us (0.126ms) Median: 95.45us | StdDev: 41.44us | P95: 187.00us
+sorted       : 363.2us (0.363ms) Median: 358.15us | StdDev: 29.93us | P95: 409.50us
+NumPy Quick  : 35.2us (0.035ms) Median: 34.55us | StdDev: 5.44us | P95: 45.40us
+NumPy Stable : 109.3us (0.109ms) Median: 108.30us | StdDev: 6.66us | P95: 120.80us
+
+MIXED_RUNS (150 iterations):
+Accordion    : 18.4us (0.018ms) Median: 16.35us | StdDev: 8.53us | P95: 29.30us
+Introsort    : 130.6us (0.131ms) Median: 129.85us | StdDev: 25.29us | P95: 170.80us
+sorted       : 83.1us (0.083ms) Median: 81.05us | StdDev: 14.09us | P95: 98.60us
+NumPy Quick  : 31.5us (0.032ms) Median: 30.70us | StdDev: 5.16us | P95: 39.10us
+NumPy Stable : 21.6us (0.022ms) Median: 21.40us | StdDev: 4.17us | P95: 29.20us
+
+SORTED (50 iterations):
+Accordion    : 5.1us (0.005ms) Median: 5.00us | StdDev: 1.06us | P95: 6.90us
+Introsort    : 41.4us (0.041ms) Median: 38.45us | StdDev: 16.71us | P95: 43.80us
+sorted       : 68.7us (0.069ms) Median: 68.10us | StdDev: 9.36us | P95: 79.20us
+NumPy Quick  : 32.4us (0.032ms) Median: 27.70us | StdDev: 19.80us | P95: 44.90us
+NumPy Stable : 6.9us (0.007ms) Median: 5.30us | StdDev: 5.39us | P95: 13.10us
+
+REVERSE_SORTED (50 iterations):
+Accordion    : 5.2us (0.005ms) Median: 5.00us | StdDev: 0.84us | P95: 6.50us
+Introsort    : 39.0us (0.039ms) Median: 38.55us | StdDev: 2.95us | P95: 41.90us
+sorted       : 70.3us (0.070ms) Median: 69.10us | StdDev: 5.82us | P95: 84.60us
+NumPy Quick  : 29.7us (0.030ms) Median: 28.45us | StdDev: 4.63us | P95: 37.30us
+NumPy Stable : 8.6us (0.009ms) Median: 7.90us | StdDev: 3.35us | P95: 13.70us
+
+FEW_UNIQUE (50 iterations):
+Accordion    : 95.7us (0.096ms) Median: 93.70us | StdDev: 10.44us | P95: 117.50us
+Introsort    : 122.2us (0.122ms) Median: 119.50us | StdDev: 13.59us | P95: 132.80us
+sorted       : 386.0us (0.386ms) Median: 386.40us | StdDev: 22.45us | P95: 415.30us
+NumPy Quick  : 10.1us (0.010ms) Median: 9.20us | StdDev: 4.46us | P95: 17.20us
+NumPy Stable : 174.2us (0.174ms) Median: 171.80us | StdDev: 6.59us | P95: 186.30us
+
+ALL_EQUAL (50 iterations):
+Accordion    : 4.7us (0.005ms) Median: 4.20us | StdDev: 1.80us | P95: 7.20us
+Introsort    : 41.8us (0.042ms) Median: 40.50us | StdDev: 4.55us | P95: 48.60us
+sorted       : 34.2us (0.034ms) Median: 29.20us | StdDev: 12.97us | P95: 62.80us
+NumPy Quick  : 5.6us (0.006ms) Median: 4.95us | StdDev: 4.27us | P95: 11.60us
+NumPy Stable : 6.5us (0.006ms) Median: 5.45us | StdDev: 3.48us | P95: 11.10us
+
+==========
+Average time for 500 iterations of 100000 elements:
+Accordion    : 3592.2us (3.592ms) Median: 4168.60us | StdDev: 2905.75us | P95: 6841.40us
+Introsort    : 2700.2us (2.700ms) Median: 3142.20us | StdDev: 1652.38us | P95: 4472.00us
+sorted       : 6486.4us (6.486ms) Median: 7512.95us | StdDev: 4453.08us | P95: 11419.50us
+NumPy Quick  : 307.9us (0.308ms) Median: 326.70us | StdDev: 92.71us | P95: 402.50us
+NumPy Stable : 2620.4us (2.620ms) Median: 3157.55us | StdDev: 2054.55us | P95: 4772.20us
+
+RANDOM (150 iterations):
+Accordion    : 6211.0us (6.211ms) Median: 6179.10us | StdDev: 158.30us | P95: 6472.50us
+Introsort    : 4337.2us (4.337ms) Median: 4328.75us | StdDev: 104.80us | P95: 4538.10us
+sorted       : 11069.9us (11.070ms) Median: 11009.95us | StdDev: 345.21us | P95: 11683.40us
+NumPy Quick  : 335.6us (0.336ms) Median: 329.65us | StdDev: 29.45us | P95: 380.20us
+NumPy Stable : 4647.8us (4.648ms) Median: 4613.70us | StdDev: 92.27us | P95: 4842.60us
+
+DUPLICATES (100 iterations):
+Accordion    : 6753.9us (6.754ms) Median: 6713.75us | StdDev: 162.09us | P95: 7072.80us
+Introsort    : 4266.4us (4.266ms) Median: 4269.30us | StdDev: 101.05us | P95: 4431.70us
+sorted       : 10282.2us (10.282ms) Median: 10192.95us | StdDev: 291.26us | P95: 10888.90us
+NumPy Quick  : 331.8us (0.332ms) Median: 330.20us | StdDev: 27.55us | P95: 377.50us
+NumPy Stable : 4594.2us (4.594ms) Median: 4563.45us | StdDev: 98.75us | P95: 4778.00us
+
+NEARLY_SORTED (75 iterations):
+Accordion    : 1976.3us (1.976ms) Median: 1986.90us | StdDev: 155.77us | P95: 2240.90us
+Introsort    : 1462.2us (1.462ms) Median: 1092.40us | StdDev: 450.56us | P95: 2147.80us
+sorted       : 4432.9us (4.433ms) Median: 4407.50us | StdDev: 323.84us | P95: 4960.00us
+NumPy Quick  : 383.5us (0.383ms) Median: 379.00us | StdDev: 32.08us | P95: 424.00us
+NumPy Stable : 1209.4us (1.209ms) Median: 1199.40us | StdDev: 53.51us | P95: 1306.80us
+
+MIXED_RUNS (75 iterations):
+Accordion    : 209.9us (0.210ms) Median: 197.00us | StdDev: 89.03us | P95: 406.40us
+Introsort    : 1351.0us (1.351ms) Median: 1328.80us | StdDev: 214.40us | P95: 1692.50us
+sorted       : 978.3us (0.978ms) Median: 964.00us | StdDev: 99.70us | P95: 1114.20us
+NumPy Quick  : 311.7us (0.312ms) Median: 309.50us | StdDev: 28.58us | P95: 350.90us
+NumPy Stable : 197.7us (0.198ms) Median: 196.10us | StdDev: 33.42us | P95: 247.80us
+
+SORTED (25 iterations):
+Accordion    : 35.8us (0.036ms) Median: 36.40us | StdDev: 4.71us | P95: 42.00us
+Introsort    : 409.9us (0.410ms) Median: 410.70us | StdDev: 20.78us | P95: 451.60us
+sorted       : 851.0us (0.851ms) Median: 856.00us | StdDev: 80.33us | P95: 1045.90us
+NumPy Quick  : 312.2us (0.312ms) Median: 308.70us | StdDev: 20.11us | P95: 340.30us
+NumPy Stable : 49.1us (0.049ms) Median: 56.00us | StdDev: 18.22us | P95: 70.80us
+
+REVERSE_SORTED (25 iterations):
+Accordion    : 38.2us (0.038ms) Median: 37.70us | StdDev: 8.57us | P95: 62.30us
+Introsort    : 404.8us (0.405ms) Median: 408.50us | StdDev: 18.66us | P95: 434.00us
+sorted       : 873.4us (0.873ms) Median: 844.10us | StdDev: 140.08us | P95: 1053.80us
+NumPy Quick  : 317.3us (0.317ms) Median: 315.90us | StdDev: 29.43us | P95: 368.40us
+NumPy Stable : 69.0us (0.069ms) Median: 51.10us | StdDev: 24.60us | P95: 105.30us
+
+FEW_UNIQUE (25 iterations):
+Accordion    : 898.3us (0.898ms) Median: 876.10us | StdDev: 116.34us | P95: 1221.20us
+Introsort    : 1212.5us (1.212ms) Median: 1198.20us | StdDev: 50.94us | P95: 1317.50us
+sorted       : 3872.6us (3.873ms) Median: 3804.80us | StdDev: 191.14us | P95: 4258.20us
+NumPy Quick  : 70.3us (0.070ms) Median: 73.30us | StdDev: 20.25us | P95: 99.60us
+NumPy Stable : 1758.6us (1.759ms) Median: 1757.10us | StdDev: 36.13us | P95: 1823.60us
+
+ALL_EQUAL (25 iterations):
+Accordion    : 31.5us (0.032ms) Median: 30.40us | StdDev: 5.78us | P95: 36.10us
+Introsort    : 447.9us (0.448ms) Median: 443.40us | StdDev: 14.99us | P95: 475.00us
+sorted       : 349.0us (0.349ms) Median: 294.20us | StdDev: 155.05us | P95: 711.60us
+NumPy Quick  : 33.2us (0.033ms) Median: 42.40us | StdDev: 19.77us | P95: 58.30us
+NumPy Stable : 45.8us (0.046ms) Median: 55.80us | StdDev: 18.53us | P95: 69.30us
+
+==========
+Average time for 100 iterations of 1000000 elements:
+Accordion    : 40450.3us (40.450ms) Median: 45520.60us | StdDev: 32495.57us | P95: 75959.10us
+Introsort    : 31724.2us (31.724ms) Median: 37734.85us | StdDev: 19724.38us | P95: 51956.90us
+sorted       : 104792.3us (104.792ms) Median: 110506.25us | StdDev: 74061.79us | P95: 201386.10us
+NumPy Quick  : 3750.8us (3.751ms) Median: 4123.85us | StdDev: 1117.08us | P95: 4925.60us
+NumPy Stable : 31807.5us (31.808ms) Median: 37451.65us | StdDev: 25057.59us | P95: 57251.10us
+
+RANDOM (30 iterations):
+Accordion    : 69834.2us (69.834ms) Median: 69670.60us | StdDev: 1204.75us | P95: 72304.40us
+Introsort    : 51246.6us (51.247ms) Median: 51039.00us | StdDev: 1624.08us | P95: 52222.30us
+sorted       : 194082.7us (194.083ms) Median: 193946.00us | StdDev: 7403.29us | P95: 205619.60us
+NumPy Quick  : 4214.3us (4.214ms) Median: 4480.05us | StdDev: 561.91us | P95: 4925.60us
+NumPy Stable : 56652.9us (56.653ms) Median: 56800.05us | StdDev: 655.94us | P95: 57793.80us
+
+DUPLICATES (20 iterations):
+Accordion    : 75922.5us (75.922ms) Median: 75543.60us | StdDev: 1494.01us | P95: 79074.00us
+Introsort    : 50629.5us (50.629ms) Median: 50570.70us | StdDev: 826.63us | P95: 52007.50us
+sorted       : 145918.3us (145.918ms) Median: 142263.20us | StdDev: 7228.54us | P95: 160299.90us
+NumPy Quick  : 3811.8us (3.812ms) Median: 3522.90us | StdDev: 453.83us | P95: 4479.70us
+NumPy Stable : 55959.7us (55.960ms) Median: 55398.50us | StdDev: 1035.81us | P95: 57251.10us
+
+NEARLY_SORTED (15 iterations):
+Accordion    : 21392.0us (21.392ms) Median: 21505.30us | StdDev: 687.28us | P95: 22671.80us
+Introsort    : 15655.7us (15.656ms) Median: 12776.70us | StdDev: 5025.22us | P95: 26590.80us
+sorted       : 67810.9us (67.811ms) Median: 66642.20us | StdDev: 5962.37us | P95: 81112.80us
+NumPy Quick  : 4471.1us (4.471ms) Median: 4203.20us | StdDev: 447.00us | P95: 5321.70us
+NumPy Stable : 14098.9us (14.099ms) Median: 13797.70us | StdDev: 518.57us | P95: 14971.50us
+
+MIXED_RUNS (15 iterations):
+Accordion    : 3460.9us (3.461ms) Median: 3379.60us | StdDev: 472.55us | P95: 4390.80us
+Introsort    : 16495.9us (16.496ms) Median: 16633.90us | StdDev: 2530.23us | P95: 21463.10us
+sorted       : 19889.1us (19.889ms) Median: 19721.50us | StdDev: 2099.78us | P95: 24759.30us
+NumPy Quick  : 3888.8us (3.889ms) Median: 4128.90us | StdDev: 642.08us | P95: 4810.30us
+NumPy Stable : 2633.1us (2.633ms) Median: 2927.30us | StdDev: 632.79us | P95: 3670.40us
+
+SORTED (5 iterations):
+Accordion    : 626.4us (0.626ms) Median: 610.80us | StdDev: 106.36us | P95: 823.50us
+Introsort    : 5161.2us (5.161ms) Median: 5163.90us | StdDev: 108.16us | P95: 5348.10us
+sorted       : 18478.3us (18.478ms) Median: 16391.40us | StdDev: 3204.26us | P95: 22950.90us
+NumPy Quick  : 3797.3us (3.797ms) Median: 4079.20us | StdDev: 475.61us | P95: 4262.40us
+NumPy Stable : 1075.9us (1.076ms) Median: 1311.90us | StdDev: 600.50us | P95: 1723.20us
+
+REVERSE_SORTED (5 iterations):
+Accordion    : 727.9us (0.728ms) Median: 644.40us | StdDev: 210.14us | P95: 1131.50us
+Introsort    : 4945.3us (4.945ms) Median: 4900.80us | StdDev: 122.93us | P95: 5177.30us
+sorted       : 17689.5us (17.689ms) Median: 16410.90us | StdDev: 3033.13us | P95: 23500.80us
+NumPy Quick  : 3814.8us (3.815ms) Median: 4161.20us | StdDev: 499.35us | P95: 4265.20us
+NumPy Stable : 1172.5us (1.172ms) Median: 1541.00us | StdDev: 509.43us | P95: 1627.30us
+
+FEW_UNIQUE (5 iterations):
+Accordion    : 9806.7us (9.807ms) Median: 9797.40us | StdDev: 97.88us | P95: 9979.90us
+Introsort    : 12267.0us (12.267ms) Median: 12210.70us | StdDev: 290.03us | P95: 12704.60us
+sorted       : 42428.7us (42.429ms) Median: 42574.30us | StdDev: 638.01us | P95: 43159.40us
+NumPy Quick  : 1278.9us (1.279ms) Median: 1511.20us | StdDev: 421.78us | P95: 1528.20us
+NumPy Stable : 19466.1us (19.466ms) Median: 19696.00us | StdDev: 506.56us | P95: 19778.20us
+
+ALL_EQUAL (5 iterations):
+Accordion    : 591.7us (0.592ms) Median: 573.00us | StdDev: 80.85us | P95: 747.40us
+Introsort    : 5659.1us (5.659ms) Median: 5621.30us | StdDev: 193.11us | P95: 5896.30us
+sorted       : 5980.4us (5.980ms) Median: 4748.00us | StdDev: 2187.02us | P95: 9957.80us
+NumPy Quick  : 513.1us (0.513ms) Median: 268.50us | StdDev: 482.50us | P95: 1467.00us
+NumPy Stable : 483.8us (0.484ms) Median: 273.10us | StdDev: 424.19us | P95: 1332.10us
+
+===== COLLECTIVE BENCHMARK SUMMARY =====
+  Elements   Iterations       Accordion (us)       Introsort (us)          sorted (us)     NumPy Quick (us)    NumPy Stable (us)
+       100       100000                 2.80                 2.12                 3.03                 0.75                 1.78
+      1000        10000                30.44                19.50                37.53                 3.24                17.90
+     10000         1000               336.87               231.39               503.58                31.33               216.42
+    100000          500              3592.20              2700.17              6486.38               307.95              2620.36
+   1000000          100             40450.33             31724.22            104792.30              3750.84             31807.52
+--------------------------------------------------------------------------------------------------------------------------------
+   Overall       111600                60.59                46.24               133.55                 5.98                45.38
+
+Total sorting time:
+Accordion      :    6.762s (+0.00%)
+Introsort      :    5.160s (-23.68%)
+sorted         :   14.905s (+120.42%)
+NumPy Quick    :    0.667s (-90.13%)
+NumPy Stable   :    5.064s (-25.11%)
+
+Overall averages are weighted by iteration count.
+Differences are relative to Accordion.
+
+
+MEMORY PROFILE: 10000 elements, 1000 iterations
+malloc_calls        : 23,221
+realloc_calls       : 22,141
+free_calls          : 283,460
+allocated_bytes     : 136,776,196 B (133570.50 KiB)
+freed_bytes         : 136,776,196 B (133570.50 KiB)
+current_bytes       : 0 B (0.00 KiB)
+peak_bytes          : 150,980 B (147.44 KiB)
